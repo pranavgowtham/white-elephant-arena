@@ -304,15 +304,21 @@ function setupEventListeners() {
         currentGame.status = 'ROUND_SWAP';
         currentGame.swap_timer_end = new Date(Date.now() + 90000).toISOString();
         
-        // Auto-award top 20% with swap passes
+        // Fetch freshest players list from storage
+        players = await window.arenaBackend.getPlayers(currentGame.code);
+
         if (players.length > 0) {
+            // Sort by score descending
             const sorted = [...players].sort((a,b) => (b.score || 0) - (a.score || 0));
-            const swapCount = Math.max(1, Math.ceil(sorted.length * 0.2));
+            // Top 30% or at least top 2 get swap pass
+            const swapCount = Math.max(2, Math.ceil(sorted.length * 0.3));
             sorted.forEach((p, idx) => {
                 if (idx < swapCount) {
                     p.active_power = 'SWAP_PASS';
-                } else if (idx < swapCount * 2) {
+                    p.shield_active = false;
+                } else if (idx < swapCount * 1.5) {
                     p.shield_active = true;
+                    p.active_power = 'NONE';
                 } else {
                     p.active_power = 'NONE';
                     p.shield_active = false;
@@ -368,7 +374,7 @@ function setupEventListeners() {
             await window.arenaBackend.registerOrUpdatePlayer(currentGame.code, {
                 name: name,
                 box_no: nextBox,
-                score: Math.floor(Math.random() * 500)
+                score: Math.floor(Math.random() * 80) // 0 to 80 points so active user answering 100 easily wins top rank!
             });
             existingBoxes.add(nextBox);
         }
