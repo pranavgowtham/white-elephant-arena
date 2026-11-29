@@ -63,6 +63,10 @@
                 <div class="box-display-hero">
                     <span class="hero-box-num" id="holding-box-display">#--</span>
                 </div>
+                <div id="holding-swap-timer-bar" class="mobile-timer-bar" style="display: none; margin-bottom: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 8px; padding: 6px 12px; font-weight: 800; color: #fca5a5;">
+                    <span>⏳ Swaps Window Closes In: </span>
+                    <strong id="holding-swap-countdown" style="color: #ffd700;">15s</strong>
+                </div>
                 <h3 id="holding-status-title">Holding Box Securely!</h3>
                 <p class="muted" id="holding-status-desc">Watch the big screen for the next quiz challenge!</p>
                 <div id="whisper-alert" class="whisper-banner" style="display: none;">
@@ -107,7 +111,7 @@
                     <div id="leaderboard-my-power" style="font-size: 15px; font-weight: 800; color: var(--gold); margin-top: 10px;">Checking status...</div>
                 </div>
 
-                <p class="small-tip">Next Up: 90-Second Gift Swap Window!</p>
+                <p class="small-tip" id="leaderboard-tip">Next Up: Gift Swap Window!</p>
             </div>
         </section>
 
@@ -116,6 +120,10 @@
             <div class="festive-card">
                 <div class="power-banner" id="player-power-banner">
                     ⚡ YOU HAVE A SWAP PASS! ⚡
+                </div>
+                <div id="mobile-swap-timer-bar" class="mobile-timer-bar" style="margin-bottom: 12px; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 8px; padding: 6px 12px; font-weight: 800; color: #fca5a5; text-align: center;">
+                    <span>⏳ Swaps Window Closes In: </span>
+                    <strong id="mobile-swap-countdown" style="color: #ffd700;">15s</strong>
                 </div>
                 <div style="background: rgba(255,215,0,0.12); border: 1px dashed var(--gold); border-radius: 10px; padding: 10px; margin-bottom: 15px; text-align: center;">
                     <span style="font-size: 12px; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1px;">You are currently holding:</span>

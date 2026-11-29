@@ -113,7 +113,7 @@ function applyPhase(phase) {
             break;
         case 'ROUND_SWAP':
             document.getElementById('view-swap').classList.add('active');
-            startSwapTimer(90);
+            startSwapTimer();
             checkRadarSponsorClue();
             updateHeistMetrics();
             break;
@@ -219,18 +219,38 @@ async function displayLeaderboard() {
 }
 
 function startSwapTimer(seconds) {
-    let timeLeft = seconds || (currentGame && currentGame.swap_duration) || 90;
+    let timeLeft = 90;
+    if (typeof seconds === 'number' && seconds > 0) {
+        timeLeft = seconds;
+    } else if (currentGame && currentGame.swap_timer_end) {
+        const remaining = Math.round((new Date(currentGame.swap_timer_end).getTime() - Date.now()) / 1000);
+        timeLeft = remaining > 0 ? remaining : (currentGame.swap_duration || 90);
+    } else if (currentGame && currentGame.swap_duration) {
+        timeLeft = parseInt(currentGame.swap_duration, 10) || 90;
+    }
+
     const titleEl = document.getElementById('stage-swap-title');
     if (titleEl) {
         titleEl.textContent = `⚡ THE ${timeLeft}-SECOND HEIST IS LIVE! ⚡`;
     }
     const timerElem = document.getElementById('swap-countdown');
-    timerElem.textContent = timeLeft + 's';
+    if (timerElem) {
+        timerElem.textContent = timeLeft + 's';
+        timerElem.style.color = '#ffd700';
+    }
+
     if (window.stageSwapInterval) clearInterval(window.stageSwapInterval);
     window.stageSwapInterval = setInterval(() => {
         timeLeft--;
-        timerElem.textContent = timeLeft + 's';
-        if (timeLeft <= 0) clearInterval(window.stageSwapInterval);
+        if (timerElem) {
+            timerElem.textContent = timeLeft > 0 ? timeLeft + 's' : "TIME'S UP!";
+            if (timeLeft <= 5) {
+                timerElem.style.color = '#ef4444';
+            }
+        }
+        if (timeLeft <= 0) {
+            clearInterval(window.stageSwapInterval);
+        }
     }, 1000);
 }
 
@@ -253,239 +273,117 @@ function checkRadarSponsorClue() {
 }
 
 // ==========================================
-// 5. VOXEL 3D GRAND UNWRAPPING FINALE ENGINE
+// 5. CLEAN GIFT BOX UNWRAPPING FINALE ENGINE
 // ==========================================
-let voxelAnimationId = null;
+let confettiAnimationId = null;
 
 function triggerRevealCountdown() {
-    let count = 5;
-    const el = document.getElementById('reveal-countdown-timer');
-    if (el) el.textContent = count;
+    let count = 3;
+    const ring = document.getElementById('unwrap-countdown-ring');
+    const numEl = document.getElementById('unwrap-countdown-number');
+    const boxWrap = document.getElementById('present-box-wrapper');
+    const rays = document.getElementById('unwrap-light-rays');
+    const triumphCard = document.getElementById('reveal-triumph-card');
 
-    initVoxelRevealCanvas();
+    if (boxWrap) boxWrap.classList.remove('unwrapped');
+    if (rays) rays.classList.remove('active');
+    if (triumphCard) triumphCard.style.display = 'none';
+    if (ring) ring.style.display = 'flex';
+    if (numEl) numEl.textContent = count;
+
+    const btnReplay = document.getElementById('btn-replay-unwrap');
+    if (btnReplay) {
+        btnReplay.onclick = () => triggerRevealCountdown();
+    }
 
     if (window.revealCountInterval) clearInterval(window.revealCountInterval);
     window.revealCountInterval = setInterval(() => {
         count--;
         if (count > 0) {
-            if (el) el.textContent = count;
+            if (numEl) numEl.textContent = count;
         } else {
             clearInterval(window.revealCountInterval);
-            if (el) el.textContent = '🎉 UNWRAP! 🎉';
-            triggerVoxelBoxExplosion();
-            if (window.confetti) {
-                window.confetti({ particleCount: 220, spread: 100, origin: { y: 0.6 } });
-            }
-            showSponsorWinners();
+            if (ring) ring.style.display = 'none';
+            executeGiftBoxOpen();
         }
     }, 1000);
 }
 
-// Voxel 3D Isometric Engine State
-let voxelState = {
-    canvas: null,
-    ctx: null,
-    lidY: 0,
-    lidVy: 0,
-    isExploded: false,
-    particles: [],
-    presentsFloating: [],
-    frame: 0
-};
+function executeGiftBoxOpen() {
+    const boxWrap = document.getElementById('present-box-wrapper');
+    const rays = document.getElementById('unwrap-light-rays');
+    const triumphCard = document.getElementById('reveal-triumph-card');
 
-function initVoxelRevealCanvas() {
-    const canvas = document.getElementById('voxel-reveal-canvas');
+    // Pop open the box lid & untie bow
+    if (boxWrap) boxWrap.classList.add('unwrapped');
+    // Activate rotating golden light rays
+    if (rays) rays.classList.add('active');
+
+    // Launch rich canvas confetti
+    launchUnwrapConfetti();
+
+    if (window.confetti) {
+        window.confetti({ particleCount: 200, spread: 100, origin: { y: 0.55 } });
+    }
+
+    // Display celebratory triumph banner
+    setTimeout(() => {
+        if (triumphCard) triumphCard.style.display = 'block';
+    }, 600);
+
+    showSponsorWinners();
+}
+
+function launchUnwrapConfetti() {
+    const canvas = document.getElementById('unwrap-confetti-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    voxelState = {
-        canvas,
-        ctx,
-        lidY: 0,
-        lidVy: 0,
-        isExploded: false,
-        particles: [],
-        presentsFloating: [],
-        frame: 0
-    };
+    canvas.width = canvas.parentElement.clientWidth || 800;
+    canvas.height = canvas.parentElement.clientHeight || 440;
 
-    if (voxelAnimationId) cancelAnimationFrame(voxelAnimationId);
-
-    function loop() {
-        voxelState.frame++;
-        renderVoxelScene();
-        voxelAnimationId = requestAnimationFrame(loop);
-    }
-    loop();
-}
-
-function triggerVoxelBoxExplosion() {
-    voxelState.isExploded = true;
-    voxelState.lidVy = -14;
-
-    // Spawn 100 colorful voxel cubes bursting outward
-    const colors = ['#dc2626', '#ef4444', '#fbbf24', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#ffffff'];
-    for (let i = 0; i < 90; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 4 + Math.random() * 12;
-        voxelState.particles.push({
-            x: voxelState.canvas.width / 2,
-            y: 220,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - (5 + Math.random() * 6),
-            size: 8 + Math.random() * 8,
+    const pieces = [];
+    const colors = ['#ffd700', '#e63946', '#2a9d8f', '#f4a261', '#9d4edd', '#ffffff', '#38bdf8'];
+    for (let i = 0; i < 110; i++) {
+        pieces.push({
+            x: canvas.width / 2 + (Math.random() - 0.5) * 120,
+            y: canvas.height / 2 + 40,
+            vx: (Math.random() - 0.5) * 16,
+            vy: -(6 + Math.random() * 12),
+            size: 7 + Math.random() * 8,
             color: colors[Math.floor(Math.random() * colors.length)],
-            rot: Math.random() * Math.PI,
-            vRot: (Math.random() - 0.5) * 0.2
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.2,
+            gravity: 0.28
         });
     }
 
-    // Floating prize voxel representations
-    voxelState.presentsFloating = [
-        { type: '🏆', x: voxelState.canvas.width / 2 - 120, y: 220, targetY: 110, scale: 0 },
-        { type: '🎧', x: voxelState.canvas.width / 2, y: 220, targetY: 80, scale: 0 },
-        { type: '⭐', x: voxelState.canvas.width / 2 + 120, y: 220, targetY: 110, scale: 0 }
-    ];
-}
+    if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
 
-function drawIsoVoxel(ctx, x, y, size, topCol, leftCol, rightCol) {
-    const h = size * 0.5;
-    const w = size * 0.866;
+    function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        pieces.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += p.gravity;
+            p.rot += p.vRot;
 
-    // Top face
-    ctx.fillStyle = topCol;
-    ctx.beginPath();
-    ctx.moveTo(x, y - size);
-    ctx.lineTo(x + w, y - h);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x - w, y - h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Left face
-    ctx.fillStyle = leftCol;
-    ctx.beginPath();
-    ctx.moveTo(x - w, y - h);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + size);
-    ctx.lineTo(x - w, y + h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Right face
-    ctx.fillStyle = rightCol;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + w, y - h);
-    ctx.lineTo(x + w, y + h);
-    ctx.lineTo(x, y + size);
-    ctx.closePath();
-    ctx.fill();
-}
-
-function renderVoxelScene() {
-    const { canvas, ctx, frame } = voxelState;
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Festive background gradient with subtle starfield
-    const grad = ctx.createRadialGradient(canvas.width / 2, 220, 20, canvas.width / 2, 220, 380);
-    grad.addColorStop(0, '#1a1024');
-    grad.addColorStop(1, '#070a12');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Floor shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(canvas.width / 2, 310, 160, 45, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const hover = Math.sin(frame * 0.06) * 6;
-    const cx = canvas.width / 2;
-    const cy = 230 + hover;
-
-    // 1. Draw Mini Voxel Santa on left
-    const santaBob = Math.sin(frame * 0.1) * 8;
-    drawIsoVoxel(ctx, cx - 180, 260 + santaBob, 28, '#ef4444', '#b91c1c', '#991b1b'); // coat
-    drawIsoVoxel(ctx, cx - 180, 222 + santaBob, 18, '#fcd34d', '#f59e0b', '#d97706'); // head
-    drawIsoVoxel(ctx, cx - 180, 198 + santaBob, 14, '#ef4444', '#dc2626', '#b91c1c'); // hat
-    drawIsoVoxel(ctx, cx - 180, 180 + santaBob, 8, '#ffffff', '#e2e8f0', '#cbd5e1'); // pom-pom
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('🎅 VOXEL SANTA', cx - 225, 305 + santaBob);
-
-    // 2. Draw Mini Voxel Elf on right
-    const elfBob = Math.cos(frame * 0.1) * 8;
-    drawIsoVoxel(ctx, cx + 180, 260 + elfBob, 28, '#10b981', '#047857', '#065f46'); // tunic
-    drawIsoVoxel(ctx, cx + 180, 222 + elfBob, 18, '#fcd34d', '#f59e0b', '#d97706'); // head
-    drawIsoVoxel(ctx, cx + 180, 198 + elfBob, 14, '#10b981', '#059669', '#047857'); // cap
-    drawIsoVoxel(ctx, cx + 180, 180 + elfBob, 8, '#fbbf24', '#f59e0b', '#d97706'); // bell
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('🧝 VOXEL ELF', cx + 145, 305 + elfBob);
-
-    // 3. Draw Large 3D Isometric Voxel Gift Box
-    const boxSize = 75;
-    // Box Body
-    drawIsoVoxel(ctx, cx, cy + 30, boxSize, '#dc2626', '#991b1b', '#7f1d1d');
-    // Gold Ribbon cross
-    drawIsoVoxel(ctx, cx, cy + 30, boxSize * 0.35, '#fbbf24', '#d97706', '#b45309');
-
-    // Box Lid (blows off upon explosion)
-    if (voxelState.isExploded) {
-        voxelState.lidY += voxelState.lidVy;
-        voxelState.lidVy += 0.45; // gravity
-        const lidY = cy - 45 + voxelState.lidY;
-        drawIsoVoxel(ctx, cx, lidY, boxSize * 1.08, '#ef4444', '#b91c1c', '#991b1b');
-        drawIsoVoxel(ctx, cx, lidY - 18, 22, '#fbbf24', '#f59e0b', '#d97706'); // bow
-    } else {
-        const lidY = cy - 45;
-        drawIsoVoxel(ctx, cx, lidY, boxSize * 1.08, '#ef4444', '#b91c1c', '#991b1b');
-        drawIsoVoxel(ctx, cx, lidY - 18, 22, '#fbbf24', '#f59e0b', '#d97706'); // bow
-    }
-
-    // 4. Update & Draw Voxel Exploding Particles
-    voxelState.particles.forEach((p, idx) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.35; // gravity
-        p.rot += p.vRot;
-
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        drawIsoVoxel(ctx, 0, 0, p.size, p.color, p.color, p.color);
-        ctx.restore();
-    });
-
-    // Remove particles offscreen
-    voxelState.particles = voxelState.particles.filter(p => p.y < canvas.height + 40);
-
-    // 5. Draw Floating Voxel Trophy / Prize Badges
-    if (voxelState.isExploded) {
-        voxelState.presentsFloating.forEach(p => {
-            if (p.y > p.targetY) p.y -= 2.2;
-            if (p.scale < 1) p.scale += 0.04;
-            ctx.save();
-            ctx.font = `${Math.floor(48 * p.scale)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.shadowColor = '#fbbf24';
-            ctx.shadowBlur = 18;
-            ctx.fillText(p.type, p.x, p.y);
-            ctx.restore();
+            if (p.y < canvas.height + 25) {
+                alive = true;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            }
         });
 
-        // Banner text over box
-        ctx.save();
-        ctx.font = '900 32px sans-serif';
-        ctx.fillStyle = '#ffd700';
-        ctx.textAlign = 'center';
-        ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
-        ctx.shadowBlur = 20;
-        ctx.fillText('🎉 UNWRAP YOUR BOX NOW! 🎉', cx, cy - 80);
-        ctx.restore();
+        if (alive) {
+            confettiAnimationId = requestAnimationFrame(frame);
+        }
     }
+    frame();
 }
 
 function showSponsorWinners() {
@@ -568,14 +466,25 @@ async function updateHeistMetrics() {
 // ==========================================
 // 4. INTERACTIVE CHAOS ROULETTE WHEEL ENGINE
 // ==========================================
-const CHAOS_TWISTS = [
-    { key: 'underdog', title: "⚡ UNDERDOG REVENGE! ⚡", desc: "All players in bottom 50% of trivia earn ONE free steal right now!", color: '#8b5cf6' },
-    { key: 'oddeven', title: "🔄 ODD-EVEN FLIP! 🔄", desc: "All Odd-numbered boxes trade with an Even box near you in the hall!", color: '#06b6d4' },
-    { key: 'color', title: "🎄 HOLIDAY COLOR CLASH! 🎄", desc: "Find someone wearing Red or Green in the hall and exchange gifts!", color: '#ef4444' },
-    { key: 'grinch', title: "😈 THE GRINCH SHUFFLE! 😈", desc: "The player in 1st place must walk across the room and swap with last place!", color: '#f97316' },
-    { key: 'crossteam', title: "🤝 CROSS-TEAM TRADE! 🤝", desc: "Swap gifts with a colleague from a different department or team!", color: '#6366f1' },
-    { key: 'lucky7', title: "🎲 LUCKY 7 JACKPOT! 🎲", desc: "Anyone holding a box with the digit '7' (7, 17, 27, 70...) gets a bonus swap!", color: '#10b981' }
-];
+function getChaosTwists() {
+    if (currentGame && Array.isArray(currentGame.wheel_options) && currentGame.wheel_options.length >= 2) {
+        return currentGame.wheel_options.map((opt, idx) => ({
+            id: opt.id || ('TWIST_' + idx),
+            title: opt.label || 'Party Twist',
+            desc: opt.desc || 'Wildcard twist activated!',
+            color: opt.color || '#e63946',
+            action_type: opt.action_type || 'MINGLING_SWAP'
+        }));
+    }
+    return [
+        { id: 'UNDERDOG_STEAL', title: '⚡ Underdog Revenge', desc: 'Bottom 50% score players get 1 free swap pass!', color: '#e63946', action_type: 'UNDERDOG_STEAL' },
+        { id: 'GRINCH_SWAP', title: '🦹 Grinch Heist', desc: 'The #1 Leader and Last Place player swap boxes!', color: '#f77f00', action_type: 'GRINCH_SWAP' },
+        { id: 'ODD_EVEN_SWAP', title: '🔢 Odd & Even Swap', desc: 'All odd box numbers trade gifts with even box numbers!', color: '#2a9d8f', action_type: 'MINGLING_SWAP' },
+        { id: 'COLOR_MATCH', title: '👔 Color Match Swap', desc: 'Find a colleague wearing the same color shirt & swap!', color: '#3a86ff', action_type: 'MINGLING_SWAP' },
+        { id: 'HOLIDAY_ATTIRE', title: '🎄 Holiday Attire Steal', desc: 'Anyone wearing Red, Green, or Festive attire gets 1 steal!', color: '#9d4edd', action_type: 'MINGLING_SWAP' },
+        { id: 'NEIGHBOR_SHUFFLE', title: '🤝 Neighbor Trade', desc: 'Swap presents with whoever is standing closest to you!', color: '#06d6a0', action_type: 'MINGLING_SWAP' }
+    ];
+}
 
 let wheelRotationAngle = 0;
 let isWheelSpinning = false;
@@ -603,7 +512,8 @@ function drawRouletteWheel(angleOffset) {
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
     const radius = 195;
-    const numSlices = CHAOS_TWISTS.length;
+    const twists = getChaosTwists();
+    const numSlices = twists.length;
     const arc = (2 * Math.PI) / numSlices;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -619,7 +529,7 @@ function drawRouletteWheel(angleOffset) {
 
     for (let i = 0; i < numSlices; i++) {
         const sliceAngle = angleOffset + i * arc;
-        const twist = CHAOS_TWISTS[i];
+        const twist = twists[i];
 
         // Slice wedge
         ctx.beginPath();
@@ -638,10 +548,11 @@ function drawRouletteWheel(angleOffset) {
         ctx.rotate(sliceAngle + arc / 2);
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 15px sans-serif';
+        ctx.font = 'bold 14px sans-serif';
         ctx.shadowColor = 'rgba(0,0,0,0.8)';
         ctx.shadowBlur = 4;
-        ctx.fillText(twist.title.replace(/[!⚡🔄🎄😈🤝🎲]/g, '').trim(), radius - 24, 6);
+        const cleanTitle = twist.title.replace(/[!⚡🔄🎄😈🤝🎲🦹🔢👔]/g, '').trim();
+        ctx.fillText(cleanTitle, radius - 24, 5);
         ctx.restore();
     }
 
@@ -662,11 +573,12 @@ function executeRouletteSpin() {
     const winnerCard = document.getElementById('chaos-winner-card');
     if (winnerCard) winnerCard.style.display = 'none';
 
+    const twists = getChaosTwists();
     // Fair random selection of winning slice
-    const winIndex = Math.floor(Math.random() * CHAOS_TWISTS.length);
-    const winningTwist = CHAOS_TWISTS[winIndex];
+    const winIndex = Math.floor(Math.random() * twists.length);
+    const winningTwist = twists[winIndex];
 
-    const numSlices = CHAOS_TWISTS.length;
+    const numSlices = twists.length;
     const arc = (2 * Math.PI) / numSlices;
 
     // Pointer is at top (-Math.PI / 2). Calculate rotation to land winner directly under pointer

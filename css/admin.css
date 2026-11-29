@@ -338,3 +338,36 @@ input:checked + .slider:before { transform: translateX(22px); }
     padding: 3px 8px;
     border-radius: 4px;
 }
+
+/* Chaos Wheel Twists Item */
+.twist-item {
+    background: #0a0e18;
+    border: 1px solid var(--card-border);
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.twist-color-picker {
+    width: 38px;
+    height: 38px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 2px;
+}
+.twist-fields {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 10px;
+}
+@media (max-width: 600px) {
+    .twist-fields {
+        grid-template-columns: 1fr;
+    }
+}

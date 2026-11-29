@@ -17,6 +17,54 @@ let questions = [];
 let players = [];
 let swaps = [];
 
+// Default Suggested Twists for Chaos Wheel
+const DEFAULT_SUGGESTED_TWISTS = [
+    {
+        id: 'UNDERDOG_STEAL',
+        label: '⚡ Underdog Revenge',
+        desc: 'Bottom 50% score players get 1 free swap pass!',
+        color: '#e63946',
+        action_type: 'UNDERDOG_STEAL'
+    },
+    {
+        id: 'GRINCH_SWAP',
+        label: '🦹 Grinch Heist',
+        desc: 'The #1 Leader and Last Place player swap boxes!',
+        color: '#f77f00',
+        action_type: 'GRINCH_SWAP'
+    },
+    {
+        id: 'ODD_EVEN_SWAP',
+        label: '🔢 Odd & Even Swap',
+        desc: 'All odd box numbers trade gifts with even box numbers!',
+        color: '#2a9d8f',
+        action_type: 'MINGLING_SWAP'
+    },
+    {
+        id: 'COLOR_MATCH',
+        label: '👔 Color Match Swap',
+        desc: 'Find a colleague wearing the same color shirt & swap!',
+        color: '#3a86ff',
+        action_type: 'MINGLING_SWAP'
+    },
+    {
+        id: 'HOLIDAY_ATTIRE',
+        label: '🎄 Holiday Attire Steal',
+        desc: 'Anyone wearing Red, Green, or Festive attire gets 1 steal!',
+        color: '#9d4edd',
+        action_type: 'MINGLING_SWAP'
+    },
+    {
+        id: 'NEIGHBOR_SHUFFLE',
+        label: '🤝 Neighbor Trade',
+        desc: 'Swap presents with whoever is standing closest to you!',
+        color: '#06d6a0',
+        action_type: 'MINGLING_SWAP'
+    }
+];
+
+let wheelOptions = [...DEFAULT_SUGGESTED_TWISTS];
+
 // Sample Questions Preset
 const SAMPLE_PRESET_QUESTIONS = [
     {
@@ -176,11 +224,58 @@ async function loadExistingData() {
     }
     renderQuestions();
 
+    if (currentGame.wheel_options && Array.isArray(currentGame.wheel_options) && currentGame.wheel_options.length > 0) {
+        wheelOptions = currentGame.wheel_options;
+    } else {
+        wheelOptions = JSON.parse(JSON.stringify(DEFAULT_SUGGESTED_TWISTS));
+    }
+    renderWheelOptions();
+
     players = await window.arenaBackend.getPlayers(code);
     renderRoster();
     await renderSwapsLog();
     updateLiveDisplays();
 }
+
+function renderWheelOptions() {
+    const list = document.getElementById('wheel-options-list');
+    if (!list) return;
+    list.innerHTML = '';
+
+    wheelOptions.forEach((opt, idx) => {
+        const item = document.createElement('div');
+        item.className = 'twist-item';
+        item.innerHTML = `
+            <input type="color" class="twist-color-picker" value="${opt.color || '#e63946'}" title="Slice Color">
+            <div class="twist-fields">
+                <input type="text" class="form-control twist-label-input" value="${opt.label || ''}" placeholder="Twist Name (e.g. Underdog Revenge)">
+                <input type="text" class="form-control twist-desc-input" value="${opt.desc || ''}" placeholder="Action description...">
+            </div>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeWheelOption(${idx})">✕</button>
+        `;
+
+        item.querySelector('.twist-color-picker').addEventListener('change', (e) => {
+            opt.color = e.target.value;
+        });
+        item.querySelector('.twist-label-input').addEventListener('input', (e) => {
+            opt.label = e.target.value;
+        });
+        item.querySelector('.twist-desc-input').addEventListener('input', (e) => {
+            opt.desc = e.target.value;
+        });
+
+        list.appendChild(item);
+    });
+}
+
+window.removeWheelOption = (idx) => {
+    if (wheelOptions.length <= 2) {
+        alert("Keep at least 2 twists for the roulette wheel to spin!");
+        return;
+    }
+    wheelOptions.splice(idx, 1);
+    renderWheelOptions();
+};
 
 function renderRoster() {
     const tbody = document.getElementById('roster-tbody');
@@ -223,6 +318,11 @@ function updateLiveDisplays() {
         roundSelect.value = currentGame.current_round || 1;
     }
 
+    const swapDurationSelect = document.getElementById('select-swap-duration');
+    if (swapDurationSelect && currentGame.swap_duration) {
+        swapDurationSelect.value = currentGame.swap_duration;
+    }
+
     // Highlight active phase button
     document.querySelectorAll('.phase-nav-btn').forEach(btn => {
         if (btn.dataset.phase === currentGame.status) {
@@ -241,6 +341,30 @@ function setupEventListeners() {
         renderQuestions();
     });
 
+    const btnLoadTwists = document.getElementById('btn-load-sample-twists');
+    if (btnLoadTwists) {
+        btnLoadTwists.addEventListener('click', () => {
+            wheelOptions = JSON.parse(JSON.stringify(DEFAULT_SUGGESTED_TWISTS));
+            renderWheelOptions();
+        });
+    }
+
+    const btnAddTwist = document.getElementById('btn-add-wheel-option');
+    if (btnAddTwist) {
+        btnAddTwist.addEventListener('click', () => {
+            const colors = ['#e63946', '#f77f00', '#2a9d8f', '#3a86ff', '#9d4edd', '#06d6a0', '#ec4899', '#f59e0b'];
+            const randomColor = colors[wheelOptions.length % colors.length];
+            wheelOptions.push({
+                id: 'CUSTOM_' + Date.now(),
+                label: 'Twist #' + (wheelOptions.length + 1),
+                desc: 'Describe what players should do...',
+                color: randomColor,
+                action_type: 'MINGLING_SWAP'
+            });
+            renderWheelOptions();
+        });
+    }
+
     document.getElementById('btn-save-pregame').addEventListener('click', async () => {
         const title = document.getElementById('game-title').value;
         const code = document.getElementById('game-code').value.trim().toUpperCase();
@@ -257,6 +381,27 @@ function setupEventListeners() {
             }
         });
 
+        // Sync wheel options from DOM inputs
+        const currentTwists = [];
+        document.querySelectorAll('.twist-item').forEach((item, idx) => {
+            const color = item.querySelector('.twist-color-picker').value;
+            const label = item.querySelector('.twist-label-input').value.trim();
+            const desc = item.querySelector('.twist-desc-input').value.trim();
+            const orig = wheelOptions[idx] || {};
+            if (label) {
+                currentTwists.push({
+                    id: orig.id || ('TWIST_' + idx),
+                    label: label,
+                    desc: desc,
+                    color: color,
+                    action_type: orig.action_type || 'MINGLING_SWAP'
+                });
+            }
+        });
+        if (currentTwists.length > 0) {
+            wheelOptions = currentTwists;
+        }
+
         currentGame = {
             ...currentGame,
             code,
@@ -264,6 +409,7 @@ function setupEventListeners() {
             admin_pin: pin,
             sponsor_enabled: sponsorEnabled,
             sponsor_boxes: sponsorBoxes,
+            wheel_options: wheelOptions,
             total_rounds: questions.length || 3
         };
 

@@ -198,6 +198,7 @@ function handlePhaseTransition(phase) {
             powerElem.style.color = '#f4a261';
         }
     } else if (phase === 'ROUND_SWAP') {
+        startMobileSwapTimer();
         if (myPlayer.active_power === 'SWAP_PASS') {
             switchScreen('screen-swap');
             renderSwapTargets();
@@ -209,12 +210,58 @@ function handlePhaseTransition(phase) {
                 : 'Other colleagues are trading right now. Watch out!';
         }
     } else if (phase === 'REVEAL') {
+        const holdingBar = document.getElementById('holding-swap-timer-bar');
+        if (holdingBar) holdingBar.style.display = 'none';
+        if (mobileSwapTimerInterval) clearInterval(mobileSwapTimerInterval);
+
         switchScreen('screen-unwrap');
         document.getElementById('final-box-display').textContent = '#' + (myPlayer.box_no || '--');
         if (window.confetti) {
             window.confetti({ particleCount: 150, spread: 80, origin: { y: 0.5 } });
         }
+    } else {
+        const holdingBar = document.getElementById('holding-swap-timer-bar');
+        if (holdingBar) holdingBar.style.display = 'none';
+        if (mobileSwapTimerInterval) clearInterval(mobileSwapTimerInterval);
     }
+}
+
+let mobileSwapTimerInterval = null;
+
+function startMobileSwapTimer() {
+    if (mobileSwapTimerInterval) {
+        clearInterval(mobileSwapTimerInterval);
+        mobileSwapTimerInterval = null;
+    }
+
+    const swapCountdown = document.getElementById('mobile-swap-countdown');
+    const holdingCountdown = document.getElementById('holding-swap-countdown');
+    const holdingBar = document.getElementById('holding-swap-timer-bar');
+
+    if (holdingBar) holdingBar.style.display = 'block';
+
+    let timeLeft = 90;
+    if (currentGame && currentGame.swap_timer_end) {
+        const remaining = Math.round((new Date(currentGame.swap_timer_end).getTime() - Date.now()) / 1000);
+        timeLeft = remaining > 0 ? remaining : (currentGame.swap_duration || 90);
+    } else if (currentGame && currentGame.swap_duration) {
+        timeLeft = parseInt(currentGame.swap_duration, 10) || 90;
+    }
+
+    const render = (s) => {
+        const text = s > 0 ? `${s}s` : "TIME'S UP!";
+        if (swapCountdown) swapCountdown.textContent = text;
+        if (holdingCountdown) holdingCountdown.textContent = text;
+    };
+    render(timeLeft);
+
+    mobileSwapTimerInterval = setInterval(() => {
+        timeLeft--;
+        render(timeLeft);
+        if (timeLeft <= 0) {
+            clearInterval(mobileSwapTimerInterval);
+        }
+    }, 1000);
 }
 
 async function setupQuizScreen() {

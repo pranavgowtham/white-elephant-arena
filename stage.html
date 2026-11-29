@@ -178,12 +178,61 @@
         <!-- 5. GRAND UNWRAP FINALE VIEW -->
         <section id="view-reveal" class="stage-view">
             <div class="reveal-arena">
-                <h1 class="reveal-title">🎁 THE GRAND VOXEL UNWRAPPING! 🎁</h1>
-                <p class="reveal-subtitle">All box trades locked! Watch your mystery gift break open...</p>
+                <div class="reveal-header-badge">🎄 THE CLIMAX OF THE HEIST 🎄</div>
+                <h1 class="reveal-title">🎁 THE SIMULTANEOUS GRAND UNWRAP! 🎁</h1>
+                <p class="reveal-subtitle">All box trades are permanently locked! Ready to tear your wrapping paper...</p>
                 
-                <div class="voxel-stage-container">
-                    <canvas id="voxel-reveal-canvas" width="720" height="400"></canvas>
-                    <div class="reveal-countdown-overlay" id="reveal-countdown-timer">5</div>
+                <!-- Main Gift Box Unboxing Showcase -->
+                <div class="gift-box-stage" id="gift-box-stage">
+                    <!-- Dramatic Countdown Overlay -->
+                    <div class="unwrap-countdown-ring" id="unwrap-countdown-ring">
+                        <div class="countdown-number" id="unwrap-countdown-number">3</div>
+                        <div class="countdown-label">GET READY TO UNWRAP!</div>
+                    </div>
+
+                    <!-- Glowing Light Rays Burst (Appears on unwrap) -->
+                    <div class="light-rays-burst" id="unwrap-light-rays"></div>
+
+                    <!-- The 3D-Styled Animated Gift Box -->
+                    <div class="present-box-wrapper" id="present-box-wrapper">
+                        <!-- Gift Box Lid (Lifts up and tilts back) -->
+                        <div class="present-lid" id="present-lid">
+                            <div class="lid-ribbon-h"></div>
+                            <div class="lid-ribbon-v"></div>
+                            <!-- Fancy Golden Bow -->
+                            <div class="present-bow" id="present-bow">
+                                <div class="bow-loop bow-left"></div>
+                                <div class="bow-loop bow-right"></div>
+                                <div class="bow-center"></div>
+                            </div>
+                        </div>
+
+                        <!-- Gift Box Body -->
+                        <div class="present-body">
+                            <div class="body-ribbon-h"></div>
+                            <div class="body-ribbon-v"></div>
+                        </div>
+
+                        <!-- Floating Surprise Items that emerge from inside the open box -->
+                        <div class="surprise-items-container" id="surprise-items-container">
+                            <div class="surprise-item item-1">🏆</div>
+                            <div class="surprise-item item-2">⭐</div>
+                            <div class="surprise-item item-3">🎁</div>
+                            <div class="surprise-item item-4">🎧</div>
+                            <div class="surprise-item item-5">✨</div>
+                            <div class="surprise-item item-6">💎</div>
+                        </div>
+                    </div>
+
+                    <!-- Confetti Canvas for celebration burst -->
+                    <canvas id="unwrap-confetti-canvas" width="900" height="480"></canvas>
+
+                    <!-- Big Triumphant Banner on Reveal -->
+                    <div class="reveal-triumph-card" id="reveal-triumph-card" style="display: none;">
+                        <h2 class="triumph-title">🎉 IT'S TIME! UNWRAP YOUR GIFTS! 🎉</h2>
+                        <p class="triumph-subtitle">Tear off the wrapping paper and show the entire room your prize!</p>
+                        <button class="btn btn-secondary btn-sm" id="btn-replay-unwrap" style="margin-top: 14px; cursor: pointer; border-radius: 8px; padding: 6px 14px; background: #1e293b; color: #fff; border: 1px solid #475569;">🔄 Replay Unwrapping Animation</button>
+                    </div>
                 </div>
 
                 <div id="reveal-sponsor-showcase" class="sponsor-showcase" style="display: none;">
