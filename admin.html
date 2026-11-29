@@ -129,21 +129,37 @@
                         <div class="step-card">
                             <span class="step-num">STEP 2</span>
                             <h4>Play Round Quiz</h4>
-                            <p class="muted">Screen shows trivia/puzzle. Mobile answers for points.</p>
+                            <p class="muted">Screen shows trivia. Mobile answers for points.</p>
+                            <div style="margin-bottom: 8px;">
+                                <label style="font-size: 11px; color: #8da2c0; font-weight: 700;">Quiz Timer:</label>
+                                <select id="select-quiz-duration" style="width: 100%; padding: 4px 8px; font-weight: 700; border-radius: 6px; font-size: 12px; background: #131c2d; color: #fff; border: 1px solid #2a3b5c;">
+                                    <option value="10" selected>10s (Fast Paced)</option>
+                                    <option value="15">15s</option>
+                                    <option value="20">20s</option>
+                                    <option value="30">30s</option>
+                                </select>
+                            </div>
                             <button id="btn-phase-quiz" class="btn btn-success btn-block phase-nav-btn" data-phase="ROUND_QUIZ">2. Launch Quiz</button>
                         </div>
                         <div class="step-card">
                             <span class="step-num">STEP 3</span>
-                            <h4>Open Swap Window</h4>
-                            <p class="muted">Top scorers get Swap Passes on mobile to trade gifts.</p>
-                            <button id="btn-phase-swap" class="btn btn-warning btn-block phase-nav-btn" data-phase="ROUND_SWAP">3. Open 90s Swaps</button>
+                            <h4>Leaderboard & Powers</h4>
+                            <p class="muted">Show rank podium on stage. Assigns Swap Passes & Shields.</p>
+                            <button id="btn-phase-leaderboard" class="btn btn-purple btn-block phase-nav-btn" data-phase="ROUND_LEADERBOARD">3. Show Leaderboard</button>
                         </div>
                         <div class="step-card">
                             <span class="step-num">STEP 4</span>
+                            <h4>Open Swap Window</h4>
+                            <p class="muted">Top scorers execute swaps on mobile to trade gifts.</p>
+                            <button id="btn-phase-swap" class="btn btn-warning btn-block phase-nav-btn" data-phase="ROUND_SWAP">4. Open 90s Swaps</button>
+                            <button id="btn-sim-swap" class="btn btn-outline btn-sm btn-block" style="margin-top: 6px; font-size: 11px;">🤖 Simulate Bot Swap</button>
+                        </div>
+                        <div class="step-card">
+                            <span class="step-num">STEP 5</span>
                             <h4>Next Round / Finale</h4>
                             <p class="muted">Advance to next round, or trigger unwrap if finished.</p>
-                            <div style="display: flex; gap: 8px;">
-                                <button id="btn-next-round" class="btn btn-secondary btn-block">Next Round ➔</button>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-next-round" class="btn btn-secondary btn-block">Next ➔</button>
                                 <button id="btn-phase-chaos" class="btn btn-purple" title="Spin Grinch Wheel">🌪 Wheel</button>
                             </div>
                         </div>

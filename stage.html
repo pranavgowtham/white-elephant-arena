@@ -65,11 +65,27 @@
             <div class="quiz-arena">
                 <div class="quiz-timer-bar">
                     <span id="quiz-round-tag" class="quiz-badge">ROUND 1: TRIVIA</span>
-                    <div class="timer-countdown" id="quiz-countdown">30s</div>
+                    <div class="timer-countdown" id="quiz-countdown">10s</div>
                 </div>
                 <h2 id="quiz-prompt-text" class="quiz-prompt">Loading question...</h2>
                 <div id="quiz-options-grid" class="quiz-options">
                     <!-- 4 large options -->
+                </div>
+                <div id="quiz-revealed-banner" class="quiz-revealed-banner" style="display: none;">
+                    ✓ TIME'S UP! CORRECT ANSWER REVEALED
+                </div>
+            </div>
+        </section>
+
+        <!-- 2B. LEADERBOARD VIEW (AFTER QUIZ) -->
+        <section id="view-leaderboard" class="stage-view">
+            <div class="leaderboard-arena">
+                <div class="leaderboard-header">
+                    <h2>🏆 ROUND LEADERBOARD</h2>
+                    <p class="muted">Top performers qualified for the upcoming Swap Window!</p>
+                </div>
+                <div id="leaderboard-podium" class="leaderboard-podium">
+                    <!-- Top players listed here with scores -->
                 </div>
             </div>
         </section>

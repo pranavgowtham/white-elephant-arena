@@ -278,6 +278,19 @@ class ArenaBackend {
         await this.supabase.from('we_swaps').insert(swapRecord);
         return swapRecord;
     }
+
+    async getSwaps(gameCode) {
+        if (this.isLocalMode) {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode) || '[]');
+        }
+        const { data, error } = await this.supabase
+            .from('we_swaps')
+            .select('*')
+            .eq('game_code', gameCode)
+            .order('timestamp', { ascending: false });
+        if (error) return [];
+        return data || [];
+    }
 }
 
 window.arenaBackend = new ArenaBackend();

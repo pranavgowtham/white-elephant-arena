@@ -188,9 +188,41 @@ input:focus { border-color: var(--gold); }
     align-items: center;
     gap: 12px;
     cursor: pointer;
+    position: relative;
+    overflow: hidden;
 }
 .btn-opt:active { background: #233355; }
-.btn-opt.selected { border-color: var(--gold); background: #27375a; }
+.btn-opt.selected {
+    border-color: #38bdf8 !important;
+    background: #182e4e !important;
+    box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+}
+.btn-opt.revealed-correct {
+    border-color: #10b981 !important;
+    background: #0e382b !important;
+    color: #4ade80 !important;
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+}
+.btn-opt.revealed-wrong {
+    border-color: #ef4444 !important;
+    background: #3b1111 !important;
+    color: #fca5a5 !important;
+}
+.opt-vote-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    background: rgba(244, 162, 97, 0.7);
+    border-radius: 2px;
+    transition: width 0.6s ease;
+}
+.opt-pct-badge {
+    margin-left: auto;
+    font-size: 12px;
+    color: #8da2c0;
+    font-weight: 800;
+}
 
 .speed-tap-button {
     background: linear-gradient(135deg, #e63946, #b5179e);

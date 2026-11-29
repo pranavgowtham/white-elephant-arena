@@ -6,6 +6,7 @@ let gameCode = 'SANTA26';
 let currentGame = null;
 let currentPlayers = [];
 let questions = [];
+let renderedSwapIds = new Set();
 
 document.addEventListener('DOMContentLoaded', async () => {
     initBoxGrid();
@@ -26,6 +27,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             updateStageHeader();
             applyPhase(g.status);
         }
+        await syncSwaps();
     }, 800);
 });
 
@@ -100,10 +102,15 @@ function applyPhase(phase) {
             document.getElementById('view-quiz').classList.add('active');
             displayActiveQuiz();
             break;
+        case 'ROUND_LEADERBOARD':
+            document.getElementById('view-leaderboard').classList.add('active');
+            displayLeaderboard();
+            break;
         case 'ROUND_SWAP':
             document.getElementById('view-swap').classList.add('active');
             startSwapTimer(90);
             checkRadarSponsorClue();
+            syncSwaps();
             break;
         case 'CHAOS_WHEEL':
             document.getElementById('view-chaos').classList.add('active');
@@ -139,14 +146,52 @@ async function displayActiveQuiz() {
         optGrid.appendChild(div);
     });
 
-    let timeLeft = q.duration_seconds || 30;
+    let timeLeft = (currentGame && currentGame.quiz_duration) || q.duration_seconds || 10;
     const timerElem = document.getElementById('quiz-countdown');
+    const revealBanner = document.getElementById('quiz-revealed-banner');
+    if (revealBanner) revealBanner.style.display = 'none';
+
     timerElem.textContent = timeLeft + 's';
     const interval = setInterval(() => {
         timeLeft--;
         timerElem.textContent = timeLeft + 's';
-        if (timeLeft <= 0) clearInterval(interval);
+        if (timeLeft <= 0) {
+            clearInterval(interval);
+            // Reveal correct answer on stage
+            const correctIdx = q.correct_option || 0;
+            const optCards = document.querySelectorAll('.quiz-opt');
+            if (optCards[correctIdx]) {
+                optCards[correctIdx].classList.add('correct-reveal');
+            }
+            if (revealBanner) revealBanner.style.display = 'inline-block';
+        }
     }, 1000);
+}
+
+async function displayLeaderboard() {
+    currentPlayers = await window.arenaBackend.getPlayers(gameCode);
+    const podium = document.getElementById('leaderboard-podium');
+    podium.innerHTML = '';
+
+    const sorted = [...currentPlayers].sort((a,b) => (b.score || 0) - (a.score || 0));
+    sorted.slice(0, 8).forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = `leaderboard-row ${idx === 0 ? 'rank-1' : ''}`;
+        
+        let powerPill = '';
+        if (p.active_power === 'SWAP_PASS') {
+            powerPill = '<span class="status-swap-badge">⚡ SWAP POWER</span>';
+        } else if (p.shield_active) {
+            powerPill = '<span class="status-swap-badge" style="background: #2a9d8f;">🛡️ SHIELDED</span>';
+        }
+
+        row.innerHTML = `
+            <span class="rank-badge">#${idx + 1}</span>
+            <span class="player-info">${p.name} (Holding Box #${p.box_no || '?'}) ${powerPill}</span>
+            <span class="score-badge">${p.score || 0} pts</span>
+        `;
+        podium.appendChild(row);
+    });
 }
 
 function startSwapTimer(seconds = 90) {
@@ -237,13 +282,33 @@ function listenToUpdates() {
 }
 
 function onSwapExecuted(swap) {
+    syncSwaps();
+    window.arenaBackend.getPlayers(gameCode).then(p => {
+        currentPlayers = p;
+        updateStageHeader();
+        renderBoxOwnership();
+    });
+}
+
+async function syncSwaps() {
     const feed = document.getElementById('stage-swap-feed');
-    const card = document.createElement('div');
-    card.className = 'stage-swap-card';
-    card.innerHTML = `
-        <span>⚡ <strong>${swap.initiator_name}</strong> took Box <span style="color: var(--gold);">#${swap.target_box}</span></span>
-        <span>⇄</span>
-        <span><strong>${swap.target_name}</strong> gets Box <span style="color: var(--gold);">#${swap.initiator_box}</span></span>
-    `;
-    feed.prepend(card);
+    if (!feed) return;
+    const swaps = await window.arenaBackend.getSwaps(gameCode);
+    if (!swaps || swaps.length === 0) return;
+
+    // Render from oldest to newest so newest is prepended to top
+    for (let i = swaps.length - 1; i >= 0; i--) {
+        const swap = swaps[i];
+        if (!renderedSwapIds.has(swap.id)) {
+            renderedSwapIds.add(swap.id);
+            const card = document.createElement('div');
+            card.className = 'stage-swap-card';
+            card.innerHTML = `
+                <span>⚡ <strong>${swap.initiator_name}</strong> took Box <span style="color: var(--gold);">#${swap.target_box}</span></span>
+                <span>⇄</span>
+                <span><strong>${swap.target_name}</strong> gets Box <span style="color: var(--gold);">#${swap.initiator_box}</span></span>
+            `;
+            feed.prepend(card);
+        }
+    }
 }

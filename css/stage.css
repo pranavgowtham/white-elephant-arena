@@ -199,14 +199,85 @@ body.stage-body {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
 }
-.quiz-opt {
-    background: #0d1628;
-    border: 2px solid var(--border-color);
-    padding: 24px;
+.quiz-opt.correct-reveal {
+    background: #0e382b !important;
+    border-color: #10b981 !important;
+    color: #4ade80 !important;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+}
+
+.quiz-revealed-banner {
+    margin-top: 28px;
+    background: #11291f;
+    border: 2px solid #10b981;
+    color: #4ade80;
+    padding: 12px 24px;
     border-radius: 12px;
-    font-size: 24px;
+    font-size: 22px;
+    font-weight: 800;
+    display: inline-block;
+    animation: pulse 1.5s infinite;
+}
+
+/* Leaderboard Arena */
+.leaderboard-arena {
+    background: var(--stage-card);
+    border: 2px solid var(--border-color);
+    border-radius: 24px;
+    padding: 40px;
+    text-align: center;
+}
+.leaderboard-header h2 { font-size: 36px; color: var(--gold); margin-bottom: 8px; }
+.leaderboard-podium {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+}
+.leaderboard-row {
+    background: #0d1628;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 20px;
     font-weight: 700;
+}
+.leaderboard-row.rank-1 {
+    border-color: var(--gold);
+    background: linear-gradient(90deg, #2b1f0c, #131c2d);
+}
+.leaderboard-row .rank-badge {
+    font-weight: 900;
+    font-size: 24px;
+    width: 40px;
     text-align: left;
+    color: var(--gold);
+}
+.leaderboard-row .player-info {
+    flex: 1;
+    text-align: left;
+    padding-left: 12px;
+}
+.leaderboard-row .score-badge {
+    background: #1c2b48;
+    color: #4ade80;
+    padding: 4px 16px;
+    border-radius: 20px;
+    font-weight: 800;
+}
+.status-swap-badge {
+    font-size: 13px;
+    background: #9d4edd;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-left: 10px;
 }
 
 /* Swap Arena */

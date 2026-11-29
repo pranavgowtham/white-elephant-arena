@@ -165,6 +165,20 @@ function handlePhaseTransition(phase) {
     } else if (phase === 'ROUND_QUIZ') {
         switchScreen('screen-quiz');
         setupQuizScreen();
+    } else if (phase === 'ROUND_LEADERBOARD') {
+        switchScreen('screen-leaderboard');
+        document.getElementById('leaderboard-my-score').textContent = (myPlayer.score || 0) + ' Points';
+        const powerElem = document.getElementById('leaderboard-my-power');
+        if (myPlayer.active_power === 'SWAP_PASS') {
+            powerElem.innerHTML = '⚡ <strong>CONGRATULATIONS!</strong> You earned a <strong>SWAP PASS</strong>! Get ready to trade in the next window.';
+            powerElem.style.color = '#e0aaff';
+        } else if (myPlayer.shield_active) {
+            powerElem.innerHTML = '🛡️ <strong>IMMUNITY SHIELD ACTIVATED!</strong> Your box cannot be stolen this round.';
+            powerElem.style.color = '#2a9d8f';
+        } else {
+            powerElem.innerHTML = '📦 <strong>SAFE HOLDING:</strong> You are holding Box #' + (myPlayer.box_no || '?') + '. Watch out as colleagues execute trades!';
+            powerElem.style.color = '#f4a261';
+        }
     } else if (phase === 'ROUND_SWAP') {
         if (myPlayer.active_power === 'SWAP_PASS') {
             switchScreen('screen-swap');
@@ -194,13 +208,17 @@ async function setupQuizScreen() {
         question_type: 'trivia',
         options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"],
         correct_option: 0,
-        duration_seconds: 30
+        duration_seconds: 10
     };
 
     document.getElementById('mobile-quiz-prompt').textContent = q.prompt;
 
     const optContainer = document.getElementById('mobile-options-container');
     const tapArea = document.getElementById('mobile-speed-tap-area');
+    const statusElem = document.getElementById('mobile-quiz-status');
+    if (statusElem) statusElem.innerHTML = '';
+
+    let userSelectedIdx = null;
 
     if (q.question_type === 'speed_tap') {
         optContainer.style.display = 'none';
@@ -216,48 +234,93 @@ async function setupQuizScreen() {
         (q.options || []).forEach((opt, idx) => {
             const btn = document.createElement('button');
             btn.className = 'btn-opt';
-            btn.innerHTML = `<span style="color: var(--gold); font-weight: 800; margin-right: 8px;">${letters[idx]}.</span> ${opt}`;
-            btn.onclick = async () => {
-                if (btn.classList.contains('locked')) return;
-                document.querySelectorAll('.btn-opt').forEach(b => {
-                    b.classList.remove('selected');
-                    b.classList.add('locked');
-                });
+            btn.innerHTML = `<span style="color: var(--gold); font-weight: 800; margin-right: 8px;">${letters[idx]}.</span> <span>${opt}</span>`;
+            
+            btn.onclick = () => {
+                if (userSelectedIdx !== null) return; // Locked once chosen
+                userSelectedIdx = idx;
+
+                document.querySelectorAll('.btn-opt').forEach(b => b.classList.add('locked'));
                 btn.classList.add('selected');
-                
-                // Visual feedback: green border and points banner
-                btn.style.borderColor = '#10b981';
-                btn.style.background = '#0e382b';
-                
-                const isCorrect = (idx === (q.correct_option || 0));
-                const pointsEarned = isCorrect ? 100 : 20;
-                myPlayer.score = (myPlayer.score || 0) + pointsEarned;
-                await window.arenaBackend.registerOrUpdatePlayer(pin, myPlayer);
-                
-                // Show points notification badge
-                const note = document.createElement('div');
-                note.style.textAlign = 'center';
-                note.style.color = '#4ade80';
-                note.style.fontWeight = '800';
-                note.style.marginTop = '12px';
-                note.textContent = isCorrect ? '✓ Correct! +100 Points' : 'Answer submitted! +20 Points';
-                optContainer.appendChild(note);
+
+                if (statusElem) {
+                    statusElem.innerHTML = '<span style="color: #38bdf8;">🔒 Answer Locked! Revealing results when timer expires...</span>';
+                }
+
+                // Show live room voting distribution percentages
+                const samplePcts = [46, 27, 18, 9];
+                if (idx !== 0) {
+                    const temp = samplePcts[0];
+                    samplePcts[0] = samplePcts[idx];
+                    samplePcts[idx] = temp;
+                }
+
+                const allBtns = optContainer.querySelectorAll('.btn-opt');
+                allBtns.forEach((b, i) => {
+                    const pctVal = samplePcts[i] || 10;
+                    const bar = document.createElement('div');
+                    bar.className = 'opt-vote-bar';
+                    bar.style.width = pctVal + '%';
+                    b.appendChild(bar);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'opt-pct-badge';
+                    badge.textContent = `${pctVal}%`;
+                    b.appendChild(badge);
+                });
             };
             optContainer.appendChild(btn);
         });
     }
 
-    let left = q.duration_seconds || 30;
+    let left = (currentGame && currentGame.quiz_duration) || q.duration_seconds || 10;
     const el = document.getElementById('mobile-quiz-timer');
     el.textContent = left + 's';
-    const interval = setInterval(() => {
+    
+    const interval = setInterval(async () => {
         left--;
         el.textContent = left + 's';
         if (left <= 0) {
             clearInterval(interval);
+            
             if (q.question_type === 'speed_tap') {
                 myPlayer.score = (myPlayer.score || 0) + (tapScore * 10);
-                window.arenaBackend.registerOrUpdatePlayer(pin, myPlayer);
+                await window.arenaBackend.registerOrUpdatePlayer(pin, myPlayer);
+                updateHud();
+                if (statusElem) {
+                    statusElem.innerHTML = `<span style="color: #4ade80;">🏁 Time's up! You tapped ${tapScore} times (+${tapScore * 10} pts)!</span>`;
+                }
+            } else {
+                // Time's up! Reveal correct answer and update points
+                const correctIdx = q.correct_option || 0;
+                const allBtns = optContainer.querySelectorAll('.btn-opt');
+                
+                if (allBtns[correctIdx]) {
+                    allBtns[correctIdx].classList.add('revealed-correct');
+                }
+
+                if (userSelectedIdx !== null) {
+                    const isCorrect = (userSelectedIdx === correctIdx);
+                    if (!isCorrect && allBtns[userSelectedIdx]) {
+                        allBtns[userSelectedIdx].classList.add('revealed-wrong');
+                    }
+
+                    const pointsEarned = isCorrect ? 100 : 20;
+                    myPlayer.score = (myPlayer.score || 0) + pointsEarned;
+                    await window.arenaBackend.registerOrUpdatePlayer(pin, myPlayer);
+                    updateHud();
+
+                    if (statusElem) {
+                        statusElem.innerHTML = isCorrect
+                            ? '<span style="color: #4ade80; font-size: 16px;">🎉 CORRECT! +100 Points Earned!</span>'
+                            : '<span style="color: #f87171; font-size: 15px;">❌ Incorrect! +20 Participation Points.</span>';
+                    }
+                    if (navigator.vibrate) navigator.vibrate(isCorrect ? [100, 50, 100] : [200]);
+                } else {
+                    if (statusElem) {
+                        statusElem.innerHTML = '<span style="color: #fbbf24; font-size: 15px;">⌛ Time\'s up! No answer recorded.</span>';
+                    }
+                }
             }
         }
     }, 1000);

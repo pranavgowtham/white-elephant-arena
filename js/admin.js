@@ -293,46 +293,82 @@ function setupEventListeners() {
 
     // Step 2: Launch Round Quiz
     document.getElementById('btn-phase-quiz').addEventListener('click', async () => {
+        const durationSec = parseInt(document.getElementById('select-quiz-duration').value, 10) || 10;
         currentGame.status = 'ROUND_QUIZ';
-        currentGame.question_timer_end = new Date(Date.now() + 30000).toISOString();
+        currentGame.quiz_duration = durationSec;
+        currentGame.question_timer_end = new Date(Date.now() + durationSec * 1000).toISOString();
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
 
-    // Step 3: Open Swap Window
+    // Step 3: Reveal Leaderboard & Powers
+    const btnLeaderboard = document.getElementById('btn-phase-leaderboard');
+    if (btnLeaderboard) {
+        btnLeaderboard.addEventListener('click', async () => {
+            currentGame.status = 'ROUND_LEADERBOARD';
+            
+            // Fetch freshest players list from storage
+            players = await window.arenaBackend.getPlayers(currentGame.code);
+
+            if (players.length > 0) {
+                // Sort by score descending
+                const sorted = [...players].sort((a,b) => (b.score || 0) - (a.score || 0));
+                // Top 30% or at least top 2 get swap pass
+                const swapCount = Math.max(2, Math.ceil(sorted.length * 0.3));
+                sorted.forEach((p, idx) => {
+                    if (idx < swapCount) {
+                        p.active_power = 'SWAP_PASS';
+                        p.shield_active = false;
+                    } else if (idx < Math.ceil(swapCount * 1.5)) {
+                        p.shield_active = true;
+                        p.active_power = 'NONE';
+                    } else {
+                        p.active_power = 'NONE';
+                        p.shield_active = false;
+                    }
+                });
+                players = sorted;
+                localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
+                window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+                renderRoster();
+            }
+
+            await window.arenaBackend.saveGame(currentGame);
+            updateLiveDisplays();
+        });
+    }
+
+    // Step 4: Open Swap Window
     document.getElementById('btn-phase-swap').addEventListener('click', async () => {
         currentGame.status = 'ROUND_SWAP';
         currentGame.swap_timer_end = new Date(Date.now() + 90000).toISOString();
-        
-        // Fetch freshest players list from storage
-        players = await window.arenaBackend.getPlayers(currentGame.code);
-
-        if (players.length > 0) {
-            // Sort by score descending
-            const sorted = [...players].sort((a,b) => (b.score || 0) - (a.score || 0));
-            // Top 30% or at least top 2 get swap pass
-            const swapCount = Math.max(2, Math.ceil(sorted.length * 0.3));
-            sorted.forEach((p, idx) => {
-                if (idx < swapCount) {
-                    p.active_power = 'SWAP_PASS';
-                    p.shield_active = false;
-                } else if (idx < swapCount * 1.5) {
-                    p.shield_active = true;
-                    p.active_power = 'NONE';
-                } else {
-                    p.active_power = 'NONE';
-                    p.shield_active = false;
-                }
-            });
-            players = sorted;
-            localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
-            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
-            renderRoster();
-        }
-
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
+
+    // Helper: Simulate Bot Swap
+    const btnSimSwap = document.getElementById('btn-sim-swap');
+    if (btnSimSwap) {
+        btnSimSwap.addEventListener('click', async () => {
+            players = await window.arenaBackend.getPlayers(currentGame.code);
+            const eligible = players.filter(p => p.box_no && !p.shield_active);
+            if (eligible.length < 2) {
+                alert("Need at least 2 players with claimed boxes to simulate a swap!");
+                return;
+            }
+            // Pick two distinct players
+            const p1 = eligible[0];
+            const p2 = eligible[1];
+            try {
+                const swap = await window.arenaBackend.executeSwap(currentGame.code, p1.id, p2.id, currentGame.current_round || 1);
+                players = await window.arenaBackend.getPlayers(currentGame.code);
+                renderRoster();
+                logSwap(swap);
+            } catch (err) {
+                alert("Simulated swap failed: " + err.message);
+            }
+        });
+    }
 
     // Step 4: Advance to Next Round
     document.getElementById('btn-next-round').addEventListener('click', async () => {

@@ -84,12 +84,30 @@
                 <div class="mobile-options-list" id="mobile-options-container">
                     <!-- Buttons A, B, C, D -->
                 </div>
+                <div id="mobile-quiz-status" style="margin-top: 14px; text-align: center; font-weight: 800; font-size: 15px;"></div>
 
                 <!-- Speed Tap Area (When type is speed_tap) -->
                 <div id="mobile-speed-tap-area" style="display: none;">
                     <button id="btn-speed-tap" class="speed-tap-button">🔔 TAP FAST!</button>
                     <div class="tap-counter">Taps: <span id="tap-count-display">0</span></div>
                 </div>
+            </div>
+        </section>
+
+        <!-- 4B. LEADERBOARD SCREEN -->
+        <section id="screen-leaderboard" class="mobile-screen">
+            <div class="festive-card text-center">
+                <div style="font-size: 48px; margin-bottom: 8px;">🏆</div>
+                <h2>ROUND LEADERBOARD</h2>
+                <p class="muted">Check the projector screen for full room standings!</p>
+                
+                <div id="player-leaderboard-summary" style="background: #131d33; border: 2px solid var(--gold); border-radius: 12px; padding: 20px; margin: 20px 0; text-align: left;">
+                    <div style="font-size: 13px; color: #8da2c0; font-weight: 700;">YOUR CURRENT STATUS:</div>
+                    <div id="leaderboard-my-score" style="font-size: 26px; font-weight: 900; color: #4ade80; margin: 6px 0;">0 Points</div>
+                    <div id="leaderboard-my-power" style="font-size: 15px; font-weight: 800; color: var(--gold); margin-top: 10px;">Checking status...</div>
+                </div>
+
+                <p class="small-tip">Next Up: 90-Second Gift Swap Window!</p>
             </div>
         </section>
 
