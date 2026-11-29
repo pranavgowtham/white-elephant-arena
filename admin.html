@@ -151,7 +151,17 @@
                             <span class="step-num">STEP 4</span>
                             <h4>Open Swap Window</h4>
                             <p class="muted">Top scorers execute swaps on mobile to trade gifts.</p>
-                            <button id="btn-phase-swap" class="btn btn-warning btn-block phase-nav-btn" data-phase="ROUND_SWAP">4. Open 90s Swaps</button>
+                            <div class="form-group" style="margin-bottom: 8px;">
+                                <label style="font-size: 11px; text-transform: uppercase;">Swap Duration</label>
+                                <select id="select-swap-duration" class="form-control" style="background: #111a2e; color: #fff; border: 1px solid #334155; padding: 6px; border-radius: 6px; width: 100%; font-size: 13px; font-weight: 700;">
+                                    <option value="15">15s (Super Quick Demo)</option>
+                                    <option value="30">30s (Fast Demo)</option>
+                                    <option value="60">60s (1 Minute)</option>
+                                    <option value="90" selected>90s (Standard Party)</option>
+                                    <option value="120">120s (2 Minutes - Big Room)</option>
+                                </select>
+                            </div>
+                            <button id="btn-phase-swap" class="btn btn-warning btn-block phase-nav-btn" data-phase="ROUND_SWAP">4. Open Swaps</button>
                             <button id="btn-sim-swap" class="btn btn-outline btn-sm btn-block" style="margin-top: 6px; font-size: 11px;">🤖 Simulate Bot Swap</button>
                         </div>
                         <div class="step-card">
@@ -160,9 +170,11 @@
                             <p class="muted">Advance to next round, or trigger unwrap if finished.</p>
                             <div style="display: flex; gap: 6px;">
                                 <button id="btn-next-round" class="btn btn-secondary btn-block">Next ➔</button>
-                                <button id="btn-phase-chaos" class="btn btn-purple" title="Spin Grinch Wheel">🌪 Wheel</button>
+                                <button id="btn-phase-chaos" class="btn btn-purple" title="Spin Chaos Wheel">🌪 Spin Wheel</button>
                             </div>
-                            <button id="btn-grant-underdogs" class="btn btn-outline-warning btn-sm btn-block" style="margin-top: 6px; font-size: 11px;">⚡ Grant Underdog Steals</button>
+                            <div id="chaos-action-panel" style="margin-top: 8px;">
+                                <button id="btn-grant-underdogs" class="btn btn-outline-warning btn-sm btn-block" style="font-size: 11px;">⚡ Apply Underdog Steals</button>
+                            </div>
                         </div>
                     </div>
                 </div>

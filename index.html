@@ -133,20 +133,25 @@
             </div>
         </section>
 
-        <!-- 6. SWAP ALARM (WHEN SOMEONE SWAPS WITH YOU) -->
-        <div id="swap-alarm-modal" class="modal-alarm" style="display: none;">
-            <div class="alarm-content">
-                <div class="alarm-icon">🚨</div>
-                <h2>BOX SWAP ALERT!</h2>
-                <p id="alarm-swap-text"><strong>Rohan</strong> just swapped boxes with you!</p>
-                <div class="swap-exchange-summary">
-                    <div>Old Box: <span class="badge-old" id="alarm-old-box">#--</span></div>
-                    <div>➔</div>
-                    <div>New Box: <span class="badge-new" id="alarm-new-box">#--</span></div>
+        <!-- 6. NON-BLOCKING SWAP ALERT TOAST (AUTO-DISMISSES, NEVER BLOCKS SCREEN) -->
+        <div id="swap-alarm-toast" class="swap-alarm-toast" style="display: none;">
+            <div class="toast-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="toast-icon">🚨</span>
+                    <span class="toast-title">GIFT SWAP ALERT!</span>
                 </div>
-                <p class="small-tip">Please walk over and physically exchange wrapped gifts!</p>
-                <button id="btn-dismiss-alarm" class="btn btn-primary btn-block">Acknowledge Swap</button>
+                <span class="toast-close" id="btn-close-toast">✕</span>
             </div>
+            <div class="toast-body">
+                <p id="alarm-swap-text" style="margin: 4px 0; font-size: 14px; font-weight: 700;">A colleague just swapped gifts with you!</p>
+                <div class="toast-exchange">
+                    <span>Old: <strong class="badge-old" id="alarm-old-box">#--</strong></span>
+                    <span style="color: var(--gold); margin: 0 8px; font-size: 16px;">➔</span>
+                    <span>New Box: <strong class="badge-new" id="alarm-new-box">#--</strong></span>
+                </div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Walk over & trade presents! (Tap anywhere to close)</div>
+            </div>
+            <div class="toast-progress-bar"></div>
         </div>
 
         <!-- 7. GRAND UNWRAP CELEBRATION -->

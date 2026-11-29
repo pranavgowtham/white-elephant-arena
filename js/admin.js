@@ -178,6 +178,7 @@ async function loadExistingData() {
 
     players = await window.arenaBackend.getPlayers(code);
     renderRoster();
+    await renderSwapsLog();
     updateLiveDisplays();
 }
 
@@ -340,8 +341,11 @@ function setupEventListeners() {
 
     // Step 4: Open Swap Window
     document.getElementById('btn-phase-swap').addEventListener('click', async () => {
+        const durationSelect = document.getElementById('select-swap-duration');
+        const durationSec = durationSelect ? parseInt(durationSelect.value, 10) : 90;
         currentGame.status = 'ROUND_SWAP';
-        currentGame.swap_timer_end = new Date(Date.now() + 90000).toISOString();
+        currentGame.swap_duration = durationSec;
+        currentGame.swap_timer_end = new Date(Date.now() + durationSec * 1000).toISOString();
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
@@ -363,14 +367,14 @@ function setupEventListeners() {
                 const swap = await window.arenaBackend.executeSwap(currentGame.code, p1.id, p2.id, currentGame.current_round || 1);
                 players = await window.arenaBackend.getPlayers(currentGame.code);
                 renderRoster();
-                logSwap(swap);
+                await renderSwapsLog();
             } catch (err) {
                 alert("Simulated swap failed: " + err.message);
             }
         });
     }
 
-    // Step 4: Advance to Next Round
+    // Step 5: Advance to Next Round
     document.getElementById('btn-next-round').addEventListener('click', async () => {
         if (currentGame.current_round < (currentGame.total_rounds || 3)) {
             currentGame.current_round += 1;
@@ -390,33 +394,10 @@ function setupEventListeners() {
         updateLiveDisplays();
     });
 
-    // Grant Underdog Steals (Bottom 50% of players who haven't benefited earn a swap pass)
+    // Initial Underdog Steals listener
     const btnUnderdogs = document.getElementById('btn-grant-underdogs');
     if (btnUnderdogs) {
-        btnUnderdogs.addEventListener('click', async () => {
-            players = await window.arenaBackend.getPlayers(currentGame.code);
-            if (players.length === 0) {
-                alert("No players registered yet.");
-                return;
-            }
-            // Sort players by score ascending (lowest score first)
-            const sorted = [...players].sort((a, b) => (a.score || 0) - (b.score || 0));
-            const half = Math.ceil(sorted.length / 2);
-            const underdogIds = new Set(sorted.slice(0, half).map(p => p.id));
-            
-            let grantedCount = 0;
-            for (let p of players) {
-                if (underdogIds.has(p.id)) {
-                    p.active_power = 'SWAP_PASS';
-                    p.shield_active = false;
-                    grantedCount++;
-                }
-            }
-            localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
-            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
-            renderRoster();
-            alert(`🌪 Underdog Revenge Activated! Granted Swap Passes to the bottom ${grantedCount} players (lowest 50% scores) who hadn't gotten a chance to trade!`);
-        });
+        btnUnderdogs.addEventListener('click', grantUnderdogPasses);
     }
 
     // Reveal
@@ -458,11 +439,9 @@ function setupEventListeners() {
             currentGame.current_round = 1;
             await window.arenaBackend.saveGame(currentGame);
             window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            window.arenaBackend.broadcastLocal('SWAPS_UPDATED', []);
             window.arenaBackend.broadcastLocal('GAME_UPDATED', currentGame);
-            const swapLog = document.getElementById('live-swaps-log');
-            if (swapLog) {
-                swapLog.innerHTML = '<div class="log-empty">No swaps executed yet. When players trade, they will appear here live!</div>';
-            }
+            await renderSwapsLog();
             renderRoster();
             updateLiveDisplays();
             alert("✓ Session reset! All tabs are now in a fresh Round 1 state.");
@@ -479,13 +458,132 @@ function setupEventListeners() {
     });
 }
 
+async function renderSwapsLog() {
+    const swapLog = document.getElementById('live-swaps-log');
+    if (!swapLog) return;
+    const swaps = await window.arenaBackend.getSwaps(currentGame.code);
+    if (!swaps || swaps.length === 0) {
+        swapLog.innerHTML = '<div class="log-empty">No swaps executed yet. When players trade, they will appear here live!</div>';
+        return;
+    }
+    swapLog.innerHTML = '';
+    // Show newest first
+    for (let i = swaps.length - 1; i >= 0; i--) {
+        const swap = swaps[i];
+        const item = document.createElement('div');
+        item.className = 'log-item';
+        item.innerHTML = `<strong>${swap.initiator_name}</strong> swapped Box <strong>#${swap.target_box}</strong> with <strong>${swap.target_name}</strong> (who now has Box #${swap.initiator_box})`;
+        swapLog.appendChild(item);
+    }
+}
+
+async function grantUnderdogPasses() {
+    players = await window.arenaBackend.getPlayers(currentGame.code);
+    if (players.length === 0) {
+        alert("No players registered yet.");
+        return;
+    }
+    // Sort players by score ascending (lowest score first)
+    const sorted = [...players].sort((a, b) => (a.score || 0) - (b.score || 0));
+    const half = Math.ceil(sorted.length / 2);
+    const underdogIds = new Set(sorted.slice(0, half).map(p => p.id));
+    
+    let grantedCount = 0;
+    for (let p of players) {
+        if (underdogIds.has(p.id)) {
+            p.active_power = 'SWAP_PASS';
+            p.shield_active = false;
+            grantedCount++;
+        }
+    }
+    localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
+    window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+    renderRoster();
+    alert(`🌪 Underdog Revenge Activated! Granted Swap Passes to the bottom ${grantedCount} players (lowest 50% scores) who hadn't gotten a chance to trade!`);
+}
+
+async function executeGrinchSwap() {
+    players = await window.arenaBackend.getPlayers(currentGame.code);
+    const withBoxes = players.filter(p => p.box_no);
+    if (withBoxes.length < 2) {
+        alert("Need at least 2 players with boxes to execute Grinch Swap!");
+        return;
+    }
+    const sorted = [...withBoxes].sort((a, b) => (b.score || 0) - (a.score || 0));
+    const firstPlace = sorted[0];
+    const lastPlace = sorted[sorted.length - 1];
+    
+    if (firstPlace.id === lastPlace.id) {
+        alert("Not enough distinct players to swap!");
+        return;
+    }
+
+    try {
+        const swap = await window.arenaBackend.executeSwap(currentGame.code, lastPlace.id, firstPlace.id, currentGame.current_round || 3);
+        players = await window.arenaBackend.getPlayers(currentGame.code);
+        renderRoster();
+        await renderSwapsLog();
+        alert(`🦹 Grinch Swap Executed! ${lastPlace.name} (Last Place) swapped Box #${swap.target_box} with ${firstPlace.name} (Leader, who got Box #${swap.initiator_box})!`);
+    } catch (err) {
+        alert("Grinch swap failed: " + err.message);
+    }
+}
+
+function handleChaosResult(slice) {
+    const panel = document.getElementById('chaos-action-panel');
+    if (!panel) return;
+    
+    panel.innerHTML = `
+        <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
+            <div style="font-size: 11px; font-weight: 800; color: #fca5a5;">WHEEL RESULT: ${slice.label}</div>
+            <div style="font-size: 10px; color: #cbd5e1;">${slice.desc}</div>
+        </div>
+    `;
+
+    if (slice.id === 'UNDERDOG_STEAL') {
+        const btn = document.createElement('button');
+        btn.id = 'btn-grant-underdogs';
+        btn.className = 'btn btn-warning btn-sm btn-block';
+        btn.style.fontSize = '11px';
+        btn.innerHTML = '⚡ Grant Bottom 50% Swap Passes';
+        btn.onclick = grantUnderdogPasses;
+        panel.appendChild(btn);
+    } else if (slice.id === 'GRINCH_SWAP') {
+        const btn = document.createElement('button');
+        btn.id = 'btn-apply-grinch';
+        btn.className = 'btn btn-danger btn-sm btn-block';
+        btn.style.fontSize = '11px';
+        btn.innerHTML = '🦹 Execute Leader ⇄ Last Place Swap';
+        btn.onclick = executeGrinchSwap;
+        panel.appendChild(btn);
+    } else {
+        const btn = document.createElement('button');
+        btn.id = 'btn-open-chaos-swaps';
+        btn.className = 'btn btn-purple btn-sm btn-block';
+        btn.style.fontSize = '11px';
+        btn.innerHTML = '⏱️ Launch 60s Mingling Swap Window';
+        btn.onclick = async () => {
+            currentGame.status = 'ROUND_SWAP';
+            currentGame.swap_duration = 60;
+            currentGame.swap_timer_end = new Date(Date.now() + 60000).toISOString();
+            await window.arenaBackend.saveGame(currentGame);
+            updateLiveDisplays();
+        };
+        panel.appendChild(btn);
+    }
+}
+
 function listenToBackendUpdates() {
     window.arenaBackend.onUpdate((type, payload) => {
         if (type === 'PLAYERS_UPDATED') {
             players = payload;
             renderRoster();
         } else if (type === 'SWAP_EXECUTED') {
-            logSwap(payload);
+            renderSwapsLog();
+        } else if (type === 'SWAPS_UPDATED') {
+            renderSwapsLog();
+        } else if (type === 'CHAOS_RESULT_DECIDED') {
+            handleChaosResult(payload);
         } else if (type === 'GAME_UPDATED') {
             currentGame = payload;
             updateLiveDisplays();
@@ -494,12 +592,5 @@ function listenToBackendUpdates() {
 }
 
 function logSwap(swap) {
-    const log = document.getElementById('live-swaps-log');
-    const empty = log.querySelector('.log-empty');
-    if (empty) empty.remove();
-
-    const item = document.createElement('div');
-    item.className = 'log-item';
-    item.innerHTML = `<strong>${swap.initiator_name}</strong> swapped Box <strong>#${swap.target_box}</strong> with <strong>${swap.target_name}</strong> (who now has Box #${swap.initiator_box})`;
-    log.prepend(item);
+    renderSwapsLog();
 }

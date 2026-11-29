@@ -149,10 +149,14 @@ function setupEventListeners() {
         renderSwapTargets(e.target.value.toLowerCase());
     });
 
-    // Dismiss Swap Alarm
-    document.getElementById('btn-dismiss-alarm').addEventListener('click', () => {
-        document.getElementById('swap-alarm-modal').style.display = 'none';
-    });
+    // Dismiss Swap Alarm Toast
+    const closeToast = document.getElementById('btn-close-toast');
+    if (closeToast) {
+        closeToast.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('swap-alarm-toast').style.display = 'none';
+        });
+    }
 }
 
 function checkHoldingStatus() {
@@ -396,7 +400,11 @@ window.executeSwapWith = async (targetId) => {
         switchScreen('screen-holding');
         alert("✓ Swap successful! Walk over and physically exchange boxes!");
     } catch (err) {
-        alert(err.message || "Failed to execute swap");
+        alert("⚠️ Swap Notice: " + (err.message || "Failed to execute swap"));
+        // Re-render freshest targets so player can choose someone else without losing their pass
+        const pin = (currentGame && currentGame.code) || 'SANTA26';
+        allPlayers = await window.arenaBackend.getPlayers(pin);
+        renderSwapTargets();
     }
 };
 
@@ -433,10 +441,22 @@ function listenToUpdates() {
     });
 }
 
+let toastTimeout = null;
 function triggerSwapAlarm(oldBox, newBox) {
-    const modal = document.getElementById('swap-alarm-modal');
+    const toast = document.getElementById('swap-alarm-toast');
+    if (!toast) return;
     document.getElementById('alarm-old-box').textContent = '#' + oldBox;
     document.getElementById('alarm-new-box').textContent = '#' + newBox;
-    modal.style.display = 'flex';
+    toast.style.display = 'block';
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        toast.style.display = 'none';
+    }, 6000);
+
+    toast.onclick = () => {
+        toast.style.display = 'none';
+        if (toastTimeout) clearTimeout(toastTimeout);
+    };
 }

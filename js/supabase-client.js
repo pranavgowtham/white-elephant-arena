@@ -237,8 +237,16 @@ class ArenaBackend {
         const initPlayer = players.find(p => p.id === initiatorId);
         const targetPlayer = players.find(p => p.id === targetId);
 
-        if (!initPlayer || !targetPlayer) throw new Error("Player not found");
+        if (!initPlayer || !targetPlayer) throw new Error("Player not found in roster");
         if (targetPlayer.shield_active) throw new Error("Target player has an active Immunity Shield!");
+        if (!initPlayer.box_no || !targetPlayer.box_no) throw new Error("Both players must hold boxes to swap!");
+
+        // Anti-immediate-revenge rule: Cannot steal from the person who just stole your exact box this round
+        let swaps = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode) || '[]');
+        const immediateRevenge = swaps.find(s => s.round === roundNumber && s.initiator_name === targetPlayer.name && s.target_name === initPlayer.name);
+        if (immediateRevenge) {
+            throw new Error(`Holiday Rule: You cannot immediately steal back from ${targetPlayer.name} in the same round! Pick another colleague.`);
+        }
 
         // Swap the box numbers
         const boxA = initPlayer.box_no;
@@ -264,7 +272,6 @@ class ArenaBackend {
 
         if (this.isLocalMode) {
             localStorage.setItem(STORAGE_KEY_PREFIX + 'players_' + gameCode, JSON.stringify(players));
-            let swaps = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode) || '[]');
             swaps.unshift(swapRecord);
             localStorage.setItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode, JSON.stringify(swaps));
 
