@@ -7,19 +7,40 @@ let currentGame = null;
 let allPlayers = [];
 let currentQuestions = [];
 let tapScore = 0;
+let lastKnownPhase = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     restoreLocalPlayer();
     setupEventListeners();
     listenToUpdates();
     
-    // Poll initial game state immediately
-    const pin = (myPlayer && myPlayer.game_code) || 'SANTA26';
-    const g = await window.arenaBackend.getGame(pin);
-    if (g) {
-        currentGame = g;
-        handlePhaseTransition(g.status);
-    }
+    // Active polling heartbeat every 600ms to guarantee phase transitions in all browsers & incognito tabs!
+    setInterval(async () => {
+        const pin = (currentGame && currentGame.code) || (myPlayer && myPlayer.game_code) || 'SANTA26';
+        const g = await window.arenaBackend.getGame(pin);
+        if (g) {
+            if (!currentGame || g.status !== lastKnownPhase || g.current_round !== currentGame.current_round) {
+                currentGame = g;
+                lastKnownPhase = g.status;
+                handlePhaseTransition(g.status);
+            }
+        }
+        
+        // Also sync player state
+        if (myPlayer) {
+            const players = await window.arenaBackend.getPlayers(pin);
+            const updated = players.find(p => p.id === myPlayer.id);
+            if (updated && (updated.box_no !== myPlayer.box_no || updated.active_power !== myPlayer.active_power || updated.shield_active !== myPlayer.shield_active)) {
+                const oldBox = myPlayer.box_no;
+                myPlayer = updated;
+                localStorage.setItem('we_local_player', JSON.stringify(myPlayer));
+                updateHud();
+                if (oldBox && updated.box_no && oldBox !== updated.box_no) {
+                    triggerSwapAlarm(oldBox, updated.box_no);
+                }
+            }
+        }
+    }, 600);
 });
 
 function restoreLocalPlayer() {
@@ -59,7 +80,7 @@ function setupEventListeners() {
         }
 
         const game = await window.arenaBackend.getGame(pin);
-        currentGame = game || { code: pin, status: 'CLAIMING' };
+        currentGame = game || { code: pin, status: 'CLAIMING', current_round: 1 };
 
         myPlayer = {
             id: 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),

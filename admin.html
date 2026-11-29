@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>White Elephant Arena — Admin & Pre-Game Setup</title>
     <link rel="stylesheet" href="./css/admin.css">
-    <!-- Supabase JS CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -16,6 +15,7 @@
         </div>
         <div class="header-actions">
             <span id="connection-status" class="status-pill status-local">● Local Test Mode</span>
+            <button id="btn-reset-session" class="btn btn-outline-danger" title="Wipe current test run and start fresh">🔄 Reset Session</button>
             <button id="btn-open-stage" class="btn btn-outline" onclick="window.open('stage.html', '_blank')">🖥 Open Projector View</button>
             <button id="btn-open-player" class="btn btn-outline" onclick="window.open('index.html', '_blank')">📱 Open Mobile View</button>
         </div>
@@ -99,26 +99,59 @@
             <div class="card live-dashboard">
                 <div class="live-status-bar">
                     <div>
-                        <span class="muted">Current Phase:</span>
-                        <h2 id="live-phase-display" class="live-phase">1. LOBBY & BOX CLAIMING</h2>
+                        <span class="muted">Active Phase:</span>
+                        <h2 id="live-phase-display" class="live-phase">CLAIMING</h2>
                     </div>
                     <div class="round-tracker">
-                        <span class="muted">Round:</span>
-                        <h2 id="live-round-display">0 / 3</h2>
+                        <span class="muted">Round Progress:</span>
+                        <h2 id="live-round-display">Round 1 of 3</h2>
                     </div>
-                    <div class="live-timers">
-                        <span class="muted">Active Timer:</span>
-                        <h2 id="live-timer-display">--:--</h2>
+                    <div class="form-group" style="margin: 0;">
+                        <label class="muted">Jump to Round:</label>
+                        <select id="select-current-round" style="padding: 6px 12px; font-weight: 700;">
+                            <option value="1">Round 1</option>
+                            <option value="2">Round 2</option>
+                            <option value="3">Round 3</option>
+                        </select>
                     </div>
                 </div>
 
-                <div class="quick-controls-grid">
-                    <button id="btn-phase-lobby" class="btn btn-outline">1. Lobby / Join Screen</button>
-                    <button id="btn-phase-claiming" class="btn btn-primary">2. Open Box Claiming</button>
-                    <button id="btn-phase-quiz" class="btn btn-success">3. Launch Round Quiz</button>
-                    <button id="btn-phase-swap" class="btn btn-warning">4. Open 90s Swap Window</button>
-                    <button id="btn-phase-chaos" class="btn btn-purple">🌪 Spin Chaos Wheel</button>
-                    <button id="btn-phase-reveal" class="btn btn-danger">🎉 TRIGGER GRAND UNWRAP!</button>
+                <!-- Structured Sequential Step Guide for the Admin -->
+                <div class="stepper-guide">
+                    <h3>Organizer Game Step-by-Step Flow:</h3>
+                    <div class="steps-flow-grid">
+                        <div class="step-card">
+                            <span class="step-num">STEP 1</span>
+                            <h4>Lobby & Claiming</h4>
+                            <p class="muted">Players pick physical boxes and claim them on mobile.</p>
+                            <button id="btn-phase-claiming" class="btn btn-outline btn-block phase-nav-btn" data-phase="CLAIMING">1. Open Box Claiming</button>
+                        </div>
+                        <div class="step-card">
+                            <span class="step-num">STEP 2</span>
+                            <h4>Play Round Quiz</h4>
+                            <p class="muted">Screen shows trivia/puzzle. Mobile answers for points.</p>
+                            <button id="btn-phase-quiz" class="btn btn-success btn-block phase-nav-btn" data-phase="ROUND_QUIZ">2. Launch Quiz</button>
+                        </div>
+                        <div class="step-card">
+                            <span class="step-num">STEP 3</span>
+                            <h4>Open Swap Window</h4>
+                            <p class="muted">Top scorers get Swap Passes on mobile to trade gifts.</p>
+                            <button id="btn-phase-swap" class="btn btn-warning btn-block phase-nav-btn" data-phase="ROUND_SWAP">3. Open 90s Swaps</button>
+                        </div>
+                        <div class="step-card">
+                            <span class="step-num">STEP 4</span>
+                            <h4>Next Round / Finale</h4>
+                            <p class="muted">Advance to next round, or trigger unwrap if finished.</p>
+                            <div style="display: flex; gap: 8px;">
+                                <button id="btn-next-round" class="btn btn-secondary btn-block">Next Round ➔</button>
+                                <button id="btn-phase-chaos" class="btn btn-purple" title="Spin Grinch Wheel">🌪 Wheel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px; text-align: center;">
+                    <button id="btn-phase-reveal" class="btn btn-danger btn-lg" style="width: 100%; max-width: 500px;">🎉 TRIGGER GRAND SIMULTANEOUS UNWRAP! 🎉</button>
                 </div>
             </div>
 
@@ -138,8 +171,10 @@
                         <h2>Checked-in Players (<span id="roster-count">0</span>)</h2>
                         <p class="muted">Players register their name and Box # on their mobile phone.</p>
                     </div>
-                    <button id="btn-simulate-players" class="btn btn-outline btn-sm">🤖 Add 10 Simulated Players (For Testing)</button>
-                    <button id="btn-clear-players" class="btn btn-outline-danger btn-sm">🗑 Clear All Players</button>
+                    <div style="display: flex; gap: 10px;">
+                        <button id="btn-simulate-players" class="btn btn-outline btn-sm">🤖 Add 10 Simulated Players</button>
+                        <button id="btn-clear-players" class="btn btn-outline-danger btn-sm">🗑 Clear All Players</button>
+                    </div>
                 </div>
 
                 <div class="table-responsive">

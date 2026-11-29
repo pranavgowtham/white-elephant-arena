@@ -7,7 +7,7 @@ let currentGame = {
     title: 'Holiday Mega White Elephant Heist',
     admin_pin: '1234',
     status: 'CLAIMING',
-    current_round: 0,
+    current_round: 1,
     total_rounds: 3,
     sponsor_enabled: false,
     sponsor_boxes: []
@@ -107,11 +107,12 @@ function renderQuestions() {
     }
 
     questions.forEach((q, idx) => {
+        q.round_number = idx + 1;
         const item = document.createElement('div');
         item.className = 'question-item';
         item.innerHTML = `
             <div class="question-item-header">
-                <strong>Round ${q.round_number}: ${q.question_type.toUpperCase()}</strong>
+                <strong>Round ${q.round_number}: ${(q.question_type || 'TRIVIA').toUpperCase()}</strong>
                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeQuestion(${idx})">Delete</button>
             </div>
             <div class="form-group">
@@ -214,7 +215,21 @@ window.removePlayer = async (id) => {
 
 function updateLiveDisplays() {
     document.getElementById('live-phase-display').textContent = currentGame.status || 'CLAIMING';
-    document.getElementById('live-round-display').textContent = `${currentGame.current_round || 0} / ${currentGame.total_rounds || 3}`;
+    document.getElementById('live-round-display').textContent = `Round ${currentGame.current_round || 1} of ${currentGame.total_rounds || 3}`;
+    
+    const roundSelect = document.getElementById('select-current-round');
+    if (roundSelect) {
+        roundSelect.value = currentGame.current_round || 1;
+    }
+
+    // Highlight active phase button
+    document.querySelectorAll('.phase-nav-btn').forEach(btn => {
+        if (btn.dataset.phase === currentGame.status) {
+            btn.classList.add('phase-active');
+        } else {
+            btn.classList.remove('phase-active');
+        }
+    });
 }
 
 function setupEventListeners() {
@@ -259,21 +274,32 @@ function setupEventListeners() {
         setTimeout(() => { statusMsg.textContent = ''; }, 3000);
     });
 
-    // Live Controllers
+    // Round Selector
+    const roundSelect = document.getElementById('select-current-round');
+    if (roundSelect) {
+        roundSelect.addEventListener('change', async (e) => {
+            currentGame.current_round = parseInt(e.target.value, 10);
+            await window.arenaBackend.saveGame(currentGame);
+            updateLiveDisplays();
+        });
+    }
+
+    // Step 1: Open Lobby / Claiming
     document.getElementById('btn-phase-claiming').addEventListener('click', async () => {
         currentGame.status = 'CLAIMING';
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
 
+    // Step 2: Launch Round Quiz
     document.getElementById('btn-phase-quiz').addEventListener('click', async () => {
-        currentGame.current_round = Math.min((currentGame.current_round || 0) + 1, currentGame.total_rounds || 3);
         currentGame.status = 'ROUND_QUIZ';
         currentGame.question_timer_end = new Date(Date.now() + 30000).toISOString();
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
 
+    // Step 3: Open Swap Window
     document.getElementById('btn-phase-swap').addEventListener('click', async () => {
         currentGame.status = 'ROUND_SWAP';
         currentGame.swap_timer_end = new Date(Date.now() + 90000).toISOString();
@@ -302,12 +328,27 @@ function setupEventListeners() {
         updateLiveDisplays();
     });
 
+    // Step 4: Advance to Next Round
+    document.getElementById('btn-next-round').addEventListener('click', async () => {
+        if (currentGame.current_round < (currentGame.total_rounds || 3)) {
+            currentGame.current_round += 1;
+            currentGame.status = 'CLAIMING'; // Return to intermission/holding
+            await window.arenaBackend.saveGame(currentGame);
+            updateLiveDisplays();
+            alert(`Moved to Round ${currentGame.current_round}! Click "Launch Quiz" when ready.`);
+        } else {
+            alert("This is the final round! You can now trigger the Grand Unwrap!");
+        }
+    });
+
+    // Chaos Wheel
     document.getElementById('btn-phase-chaos').addEventListener('click', async () => {
         currentGame.status = 'CHAOS_WHEEL';
         await window.arenaBackend.saveGame(currentGame);
         updateLiveDisplays();
     });
 
+    // Reveal
     document.getElementById('btn-phase-reveal').addEventListener('click', async () => {
         if (confirm("Are you ready to lock all boxes and trigger the Grand Unwrapping Countdown?")) {
             currentGame.status = 'REVEAL';
@@ -316,16 +357,16 @@ function setupEventListeners() {
         }
     });
 
-    // Simulate Players for testing
+    // Simulate exactly 10 Players
     document.getElementById('btn-simulate-players').addEventListener('click', async () => {
-        const sampleNames = ['Aarav', 'Diya', 'Rohan', 'Priya', 'Vikram', 'Ananya', 'Kavita', 'Sanjay', 'Neha', 'Arjun', 'Meera', 'Kabir'];
+        const sampleNames = ['Aarav', 'Diya', 'Rohan', 'Priya', 'Vikram', 'Ananya', 'Kavita', 'Sanjay', 'Neha', 'Arjun'];
         const existingBoxes = new Set(players.map(p => p.box_no));
         let nextBox = 1;
 
         for (let name of sampleNames) {
             while (existingBoxes.has(nextBox)) nextBox++;
             await window.arenaBackend.registerOrUpdatePlayer(currentGame.code, {
-                name: name + ' ' + Math.floor(Math.random() * 100),
+                name: name,
                 box_no: nextBox,
                 score: Math.floor(Math.random() * 500)
             });
@@ -333,6 +374,22 @@ function setupEventListeners() {
         }
         players = await window.arenaBackend.getPlayers(currentGame.code);
         renderRoster();
+    });
+
+    // RESET GAME (Clears previous session state completely)
+    document.getElementById('btn-reset-session').addEventListener('click', async () => {
+        if (confirm("Reset everything to a brand new game? This clears all players, claimed boxes, and resets to Round 1.")) {
+            players = [];
+            localStorage.setItem('we_arena_players_' + currentGame.code, '[]');
+            localStorage.removeItem('we_local_player');
+            currentGame.status = 'CLAIMING';
+            currentGame.current_round = 1;
+            await window.arenaBackend.saveGame(currentGame);
+            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            renderRoster();
+            updateLiveDisplays();
+            alert("✓ Session reset! All tabs are now in a fresh Round 1 state.");
+        }
     });
 
     document.getElementById('btn-clear-players').addEventListener('click', async () => {

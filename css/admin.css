@@ -189,12 +189,14 @@ input:checked + .slider:before { transform: translateX(22px); }
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     transition: filter 0.15s ease;
 }
 .btn:hover { filter: brightness(1.1); }
 .btn-sm { padding: 6px 12px; font-size: 12px; }
 .btn-lg { padding: 14px 28px; font-size: 16px; }
+.btn-block { width: 100%; }
 
 .btn-primary { background: var(--btn-primary); color: white; }
 .btn-secondary { background: #24324d; color: #e2e8f0; }
@@ -205,6 +207,7 @@ input:checked + .slider:before { transform: translateX(22px); }
 .btn-purple { background: var(--accent-purple); color: white; }
 .btn-danger { background: var(--accent-red); color: white; font-weight: 700; }
 .btn-outline-danger { background: transparent; border: 1px solid #7f1d1d; color: #f87171; }
+.btn-outline-danger:hover { background: #2b1216; }
 
 .sub-panel {
     background: #0c1220;
@@ -266,11 +269,33 @@ input:checked + .slider:before { transform: translateX(22px); }
 }
 .live-phase { color: var(--accent-gold); font-size: 20px; font-weight: 800; }
 
-.quick-controls-grid {
+/* Stepper Guide */
+.stepper-guide {
+    margin: 20px 0;
+}
+.stepper-guide h3 { font-size: 16px; margin-bottom: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+
+.steps-flow-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 12px;
-    margin-bottom: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+}
+.step-card {
+    background: #090d16;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.step-num { font-size: 11px; font-weight: 800; color: var(--accent-gold); letter-spacing: 1px; }
+.step-card h4 { font-size: 16px; margin: 4px 0 6px 0; color: #fff; }
+.step-card p { font-size: 12px; margin-bottom: 14px; min-height: 36px; }
+
+.phase-active {
+    box-shadow: 0 0 12px var(--accent-gold);
+    border-color: var(--accent-gold) !important;
 }
 
 .swaps-log {
