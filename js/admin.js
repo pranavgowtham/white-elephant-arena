@@ -390,6 +390,35 @@ function setupEventListeners() {
         updateLiveDisplays();
     });
 
+    // Grant Underdog Steals (Bottom 50% of players who haven't benefited earn a swap pass)
+    const btnUnderdogs = document.getElementById('btn-grant-underdogs');
+    if (btnUnderdogs) {
+        btnUnderdogs.addEventListener('click', async () => {
+            players = await window.arenaBackend.getPlayers(currentGame.code);
+            if (players.length === 0) {
+                alert("No players registered yet.");
+                return;
+            }
+            // Sort players by score ascending (lowest score first)
+            const sorted = [...players].sort((a, b) => (a.score || 0) - (b.score || 0));
+            const half = Math.ceil(sorted.length / 2);
+            const underdogIds = new Set(sorted.slice(0, half).map(p => p.id));
+            
+            let grantedCount = 0;
+            for (let p of players) {
+                if (underdogIds.has(p.id)) {
+                    p.active_power = 'SWAP_PASS';
+                    p.shield_active = false;
+                    grantedCount++;
+                }
+            }
+            localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
+            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            renderRoster();
+            alert(`🌪 Underdog Revenge Activated! Granted Swap Passes to the bottom ${grantedCount} players (lowest 50% scores) who hadn't gotten a chance to trade!`);
+        });
+    }
+
     // Reveal
     document.getElementById('btn-phase-reveal').addEventListener('click', async () => {
         if (confirm("Are you ready to lock all boxes and trigger the Grand Unwrapping Countdown?")) {
@@ -423,11 +452,17 @@ function setupEventListeners() {
         if (confirm("Reset everything to a brand new game? This clears all players, claimed boxes, and resets to Round 1.")) {
             players = [];
             localStorage.setItem('we_arena_players_' + currentGame.code, '[]');
+            localStorage.setItem('we_arena_swaps_' + currentGame.code, '[]');
             localStorage.removeItem('we_local_player');
             currentGame.status = 'CLAIMING';
             currentGame.current_round = 1;
             await window.arenaBackend.saveGame(currentGame);
             window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            window.arenaBackend.broadcastLocal('GAME_UPDATED', currentGame);
+            const swapLog = document.getElementById('live-swaps-log');
+            if (swapLog) {
+                swapLog.innerHTML = '<div class="log-empty">No swaps executed yet. When players trade, they will appear here live!</div>';
+            }
             renderRoster();
             updateLiveDisplays();
             alert("✓ Session reset! All tabs are now in a fresh Round 1 state.");

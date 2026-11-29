@@ -8,6 +8,8 @@ let allPlayers = [];
 let currentQuestions = [];
 let tapScore = 0;
 let lastKnownPhase = null;
+let lastKnownRound = null;
+let activeQuizTimerInterval = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     restoreLocalPlayer();
@@ -19,9 +21,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const pin = (currentGame && currentGame.code) || (myPlayer && myPlayer.game_code) || 'SANTA26';
         const g = await window.arenaBackend.getGame(pin);
         if (g) {
-            if (!currentGame || g.status !== lastKnownPhase || g.current_round !== currentGame.current_round) {
+            if (!currentGame || g.status !== lastKnownPhase || g.current_round !== lastKnownRound) {
                 currentGame = g;
                 lastKnownPhase = g.status;
+                lastKnownRound = g.current_round;
                 handlePhaseTransition(g.status);
             }
         }
@@ -30,13 +33,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (myPlayer) {
             const players = await window.arenaBackend.getPlayers(pin);
             const updated = players.find(p => p.id === myPlayer.id);
-            if (updated && (updated.box_no !== myPlayer.box_no || updated.active_power !== myPlayer.active_power || updated.shield_active !== myPlayer.shield_active)) {
+            if (updated) {
                 const oldBox = myPlayer.box_no;
+                const hadPower = myPlayer.active_power;
                 myPlayer = updated;
                 localStorage.setItem('we_local_player', JSON.stringify(myPlayer));
                 updateHud();
                 if (oldBox && updated.box_no && oldBox !== updated.box_no) {
                     triggerSwapAlarm(oldBox, updated.box_no);
+                }
+                // Transition to swap screen if granted power while on swap phase
+                if (currentGame && currentGame.status === 'ROUND_SWAP' && myPlayer.active_power === 'SWAP_PASS' && hadPower !== 'SWAP_PASS') {
+                    switchScreen('screen-swap');
+                    renderSwapTargets();
                 }
             }
         }
@@ -155,6 +164,11 @@ function checkHoldingStatus() {
 function handlePhaseTransition(phase) {
     if (!myPlayer) return;
 
+    if (phase !== 'ROUND_QUIZ' && activeQuizTimerInterval) {
+        clearInterval(activeQuizTimerInterval);
+        activeQuizTimerInterval = null;
+    }
+
     if (phase === 'CLAIMING' || phase === 'SETUP') {
         if (!myPlayer.box_no) {
             switchScreen('screen-claim');
@@ -200,6 +214,11 @@ function handlePhaseTransition(phase) {
 }
 
 async function setupQuizScreen() {
+    if (activeQuizTimerInterval) {
+        clearInterval(activeQuizTimerInterval);
+        activeQuizTimerInterval = null;
+    }
+
     const pin = (currentGame && currentGame.code) || 'SANTA26';
     const qList = await window.arenaBackend.getQuestions(pin);
     const roundIdx = (currentGame && currentGame.current_round ? currentGame.current_round - 1 : 0);
@@ -277,11 +296,12 @@ async function setupQuizScreen() {
     const el = document.getElementById('mobile-quiz-timer');
     el.textContent = left + 's';
     
-    const interval = setInterval(async () => {
+    activeQuizTimerInterval = setInterval(async () => {
         left--;
         el.textContent = left + 's';
         if (left <= 0) {
-            clearInterval(interval);
+            clearInterval(activeQuizTimerInterval);
+            activeQuizTimerInterval = null;
             
             if (q.question_type === 'speed_tap') {
                 myPlayer.score = (myPlayer.score || 0) + (tapScore * 10);
@@ -327,6 +347,11 @@ async function setupQuizScreen() {
 }
 
 function renderSwapTargets(filter = '') {
+    const myBoxDisplay = document.getElementById('swap-my-current-box');
+    if (myBoxDisplay && myPlayer) {
+        myBoxDisplay.textContent = myPlayer.box_no ? '#' + myPlayer.box_no : '#--';
+    }
+
     const list = document.getElementById('swap-targets-list');
     list.innerHTML = '';
 
@@ -396,8 +421,14 @@ function listenToUpdates() {
                 renderSwapTargets();
             }
         } else if (type === 'GAME_UPDATED') {
+            const roundChanged = !lastKnownRound || (payload && payload.current_round !== lastKnownRound);
+            const phaseChanged = !lastKnownPhase || (payload && payload.status !== lastKnownPhase);
             currentGame = payload;
-            handlePhaseTransition(currentGame.status);
+            if (roundChanged || phaseChanged) {
+                lastKnownPhase = payload.status;
+                lastKnownRound = payload.current_round;
+                handlePhaseTransition(currentGame.status);
+            }
         }
     });
 }

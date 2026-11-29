@@ -67,12 +67,27 @@
                     <span id="quiz-round-tag" class="quiz-badge">ROUND 1: TRIVIA</span>
                     <div class="timer-countdown" id="quiz-countdown">10s</div>
                 </div>
-                <h2 id="quiz-prompt-text" class="quiz-prompt">Loading question...</h2>
-                <div id="quiz-options-grid" class="quiz-options">
-                    <!-- 4 large options -->
+
+                <!-- 2A: STANDARD TRIVIA QUESTION -->
+                <div id="stage-trivia-container">
+                    <h2 id="quiz-prompt-text" class="quiz-prompt">Loading question...</h2>
+                    <div id="quiz-options-grid" class="quiz-options">
+                        <!-- 4 large options -->
+                    </div>
+                    <div id="quiz-revealed-banner" class="quiz-revealed-banner" style="display: none;">
+                        ✓ TIME'S UP! CORRECT ANSWER REVEALED
+                    </div>
                 </div>
-                <div id="quiz-revealed-banner" class="quiz-revealed-banner" style="display: none;">
-                    ✓ TIME'S UP! CORRECT ANSWER REVEALED
+
+                <!-- 2B: SPEED TAP FRENZY (ROUND 3) -->
+                <div id="stage-speed-tap-arena" class="stage-speed-tap-arena" style="display: none;">
+                    <div class="frenzy-icon">⚡🔔⚡</div>
+                    <h2 class="frenzy-title">SPEED BUZZER FRENZY!</h2>
+                    <p class="frenzy-subtitle">TAP THE BUZZER ON YOUR MOBILE AS FAST AS YOU CAN IN 10 SECONDS!</p>
+                    <div class="frenzy-meter-wrap">
+                        <div class="frenzy-meter-bar" id="frenzy-pulse-bar"></div>
+                    </div>
+                    <div class="frenzy-tip">Every tap scores points! Top tappers win Swap Passes!</div>
                 </div>
             </div>
         </section>
@@ -90,13 +105,13 @@
             </div>
         </section>
 
-        <!-- 3. SWAP ARENA VIEW -->
+        <!-- 3. SWAP WINDOW ARENA (HEIST RADAR DASHBOARD) -->
         <section id="view-swap" class="stage-view">
             <div class="swap-arena">
                 <div class="swap-header-banner">
                     <div>
-                        <h2>⚡ THE SWAP WINDOW IS OPEN! ⚡</h2>
-                        <p>Top quiz performers are executing swaps right now on their phones!</p>
+                        <h2>⚡ THE 90-SECOND HEIST IS LIVE! ⚡</h2>
+                        <p>Look down at your mobile phones! Swap Pass holders are executing steals right now!</p>
                     </div>
                     <div class="swap-timer" id="swap-countdown">90s</div>
                 </div>
@@ -109,8 +124,33 @@
                     </div>
                 </div>
 
-                <div class="stage-swap-feed" id="stage-swap-feed">
-                    <!-- Real-time animated swap banners appear here -->
+                <!-- Live Heist Metric Tiles -->
+                <div class="heist-metrics-grid">
+                    <div class="heist-metric-card">
+                        <div class="metric-icon">⚡</div>
+                        <div class="metric-val" id="metric-swap-count">0</div>
+                        <div class="metric-lbl">Trades Executed</div>
+                    </div>
+                    <div class="heist-metric-card">
+                        <div class="metric-icon">🛡️</div>
+                        <div class="metric-val" id="metric-shield-count">0</div>
+                        <div class="metric-lbl">Shielded Boxes</div>
+                    </div>
+                    <div class="heist-metric-card">
+                        <div class="metric-icon">🎁</div>
+                        <div class="metric-val" id="metric-in-play-count">0</div>
+                        <div class="metric-lbl">Gifts In Motion</div>
+                    </div>
+                </div>
+
+                <!-- Central Animated Heist Pulse -->
+                <div class="heist-radar-visual">
+                    <div class="radar-ring pulse-1"></div>
+                    <div class="radar-ring pulse-2"></div>
+                    <div class="radar-center-content">
+                        <div class="radar-exchange-icons">🎁 ⇄ 🎁</div>
+                        <div class="radar-action-text" id="heist-live-ticker">HEIST UNDERWAY — WATCH FOR SWAP ALARMS ON YOUR PHONE!</div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -118,11 +158,12 @@
         <!-- 4. CHAOS WHEEL VIEW -->
         <section id="view-chaos" class="stage-view">
             <div class="chaos-arena">
-                <h2>🌪 THE GRINCH CHAOS WHEEL 🌪</h2>
+                <span class="quiz-badge" style="background: #9d4edd; color: #fff;">ROUND 3 TWIST</span>
+                <h2 style="font-size: 40px; margin-top: 14px; color: var(--gold);">🌪 THE GRINCH HALL TWIST 🌪</h2>
                 <div class="wheel-box">
-                    <div id="wheel-spinner" class="wheel-display">TABLE TORNADO!</div>
+                    <div id="wheel-spinner" class="wheel-display">⚡ UNDERDOG REVENGE! ⚡</div>
                 </div>
-                <p id="chaos-instruction" class="chaos-desc">Everyone at Table 3 & 5 pass your box to the left!</p>
+                <p id="chaos-instruction" class="chaos-desc">All players in the bottom 50% of the leaderboard earn ONE free steal right now!</p>
             </div>
         </section>
 

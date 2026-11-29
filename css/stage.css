@@ -199,12 +199,75 @@ body.stage-body {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
 }
+.quiz-opt {
+    background: #111b2f;
+    border: 2px solid #23375c;
+    border-radius: 16px;
+    padding: 22px 28px;
+    font-size: 24px;
+    font-weight: 800;
+    color: #f1f5f9;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.quiz-opt-letter {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+}
+.letter-A { background: #ef4444; color: #fff; }
+.letter-B { background: #3b82f6; color: #fff; }
+.letter-C { background: #f59e0b; color: #000; }
+.letter-D { background: #10b981; color: #fff; }
+.quiz-opt-text { flex: 1; }
+
 .quiz-opt.correct-reveal {
     background: #0e382b !important;
     border-color: #10b981 !important;
     color: #4ade80 !important;
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+    box-shadow: 0 0 25px rgba(16, 185, 129, 0.6);
+    transform: scale(1.02);
 }
+
+.stage-speed-tap-arena {
+    padding: 20px;
+    text-align: center;
+}
+.frenzy-icon { font-size: 64px; margin-bottom: 12px; animation: bounce 1s infinite alternate; }
+.frenzy-title { font-size: 40px; font-weight: 900; color: #f59e0b; letter-spacing: 2px; text-shadow: 0 0 20px rgba(245, 158, 11, 0.5); }
+.frenzy-subtitle { font-size: 22px; color: #e2e8f0; font-weight: 700; max-width: 800px; margin: 16px auto 28px auto; }
+.frenzy-meter-wrap {
+    width: 100%;
+    max-width: 700px;
+    height: 22px;
+    background: #121e35;
+    border: 2px solid #2a3e68;
+    border-radius: 12px;
+    margin: 0 auto 16px auto;
+    overflow: hidden;
+}
+.frenzy-meter-bar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981);
+    animation: pulseWidth 2s infinite ease-in-out;
+}
+@keyframes pulseWidth {
+    0% { transform: scaleX(0.2); transform-origin: left; }
+    50% { transform: scaleX(0.9); transform-origin: left; }
+    100% { transform: scaleX(0.2); transform-origin: left; }
+}
+.frenzy-tip { font-size: 16px; color: var(--gold); font-weight: 800; }
 
 .quiz-revealed-banner {
     margin-top: 28px;
@@ -309,28 +372,49 @@ body.stage-body {
 .radar-box h3 { color: #52b788; font-size: 20px; margin-bottom: 4px; }
 .radar-box p { font-size: 18px; color: #d1fae5; }
 
-.stage-swap-feed {
+.heist-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 26px;
+}
+.heist-metric-card {
+    background: #0c1424;
+    border: 2px solid var(--border-color);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    max-height: 420px;
-    overflow-y: auto;
-}
-.stage-swap-card {
-    background: linear-gradient(90deg, #182642, #101a2f);
-    border: 2px solid var(--gold);
-    border-radius: 12px;
-    padding: 18px 24px;
-    font-size: 22px;
-    font-weight: 800;
-    display: flex;
-    justify-content: space-between;
     align-items: center;
-    animation: slideIn 0.3s ease;
+    gap: 6px;
+    transition: transform 0.3s ease;
 }
-@keyframes slideIn {
-    from { opacity: 0; transform: translateX(-20px); }
-    to { opacity: 1; transform: translateX(0); }
+.metric-icon { font-size: 30px; }
+.metric-val { font-size: 38px; font-weight: 900; color: var(--gold); }
+.metric-lbl { font-size: 13px; color: #8da2c0; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+
+.heist-radar-visual {
+    background: radial-gradient(circle, #182848 0%, #080d18 75%);
+    border: 2px solid #22375d;
+    border-radius: 20px;
+    padding: 44px 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    margin-top: 10px;
+}
+.radar-exchange-icons {
+    font-size: 56px;
+    margin-bottom: 16px;
+    animation: bounce 1.2s infinite alternate;
+}
+.radar-action-text {
+    font-size: 22px;
+    font-weight: 900;
+    color: #4ade80;
+    letter-spacing: 1px;
+    text-shadow: 0 0 15px rgba(74, 222, 128, 0.4);
 }
 
 /* Chaos Arena */

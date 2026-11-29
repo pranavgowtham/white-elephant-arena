@@ -27,7 +27,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             updateStageHeader();
             applyPhase(g.status);
         }
-        await syncSwaps();
+        if (currentGame && currentGame.status === 'ROUND_SWAP') {
+            await updateHeistMetrics();
+        }
     }, 800);
 });
 
@@ -97,6 +99,9 @@ function applyPhase(phase) {
         case 'SETUP':
         case 'CLAIMING':
             document.getElementById('view-lobby').classList.add('active');
+            renderedSwapIds.clear();
+            const initSwapCount = document.getElementById('metric-swap-count');
+            if (initSwapCount) initSwapCount.textContent = '0';
             break;
         case 'ROUND_QUIZ':
             document.getElementById('view-quiz').classList.add('active');
@@ -110,10 +115,11 @@ function applyPhase(phase) {
             document.getElementById('view-swap').classList.add('active');
             startSwapTimer(90);
             checkRadarSponsorClue();
-            syncSwaps();
+            updateHeistMetrics();
             break;
         case 'CHAOS_WHEEL':
             document.getElementById('view-chaos').classList.add('active');
+            triggerChaosWheelSpin();
             break;
         case 'REVEAL':
             document.getElementById('view-reveal').classList.add('active');
@@ -133,18 +139,33 @@ async function displayActiveQuiz() {
         options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"]
     };
 
-    document.getElementById('quiz-round-tag').textContent = `ROUND ${currentGame.current_round || 1}: ${(q.question_type || 'TRIVIA').toUpperCase()}`;
-    document.getElementById('quiz-prompt-text').textContent = q.prompt;
+    const isSpeedTap = (q.question_type === 'speed_tap');
+    const triviaContainer = document.getElementById('stage-trivia-container');
+    const frenzyArena = document.getElementById('stage-speed-tap-arena');
 
-    const optGrid = document.getElementById('quiz-options-grid');
-    optGrid.innerHTML = '';
-    (q.options || []).forEach((opt, idx) => {
-        const div = document.createElement('div');
-        div.className = 'quiz-opt';
+    if (isSpeedTap) {
+        if (triviaContainer) triviaContainer.style.display = 'none';
+        if (frenzyArena) frenzyArena.style.display = 'block';
+        document.getElementById('quiz-round-tag').textContent = `ROUND ${currentGame.current_round || 3}: SPEED BUZZER`;
+    } else {
+        if (triviaContainer) triviaContainer.style.display = 'block';
+        if (frenzyArena) frenzyArena.style.display = 'none';
+        document.getElementById('quiz-round-tag').textContent = `ROUND ${currentGame.current_round || 1}: TRIVIA`;
+        document.getElementById('quiz-prompt-text').textContent = q.prompt;
+
+        const optGrid = document.getElementById('quiz-options-grid');
+        optGrid.innerHTML = '';
         const letters = ['A', 'B', 'C', 'D'];
-        div.innerHTML = `<span style="color: var(--gold); font-weight: 900; margin-right: 12px;">${letters[idx]}.</span> ${opt}`;
-        optGrid.appendChild(div);
-    });
+        (q.options || []).forEach((opt, idx) => {
+            const div = document.createElement('div');
+            div.className = 'quiz-opt';
+            div.innerHTML = `
+                <span class="quiz-opt-letter letter-${letters[idx]}">${letters[idx]}</span>
+                <span class="quiz-opt-text">${opt}</span>
+            `;
+            optGrid.appendChild(div);
+        });
+    }
 
     let timeLeft = (currentGame && currentGame.quiz_duration) || q.duration_seconds || 10;
     const timerElem = document.getElementById('quiz-countdown');
@@ -152,18 +173,21 @@ async function displayActiveQuiz() {
     if (revealBanner) revealBanner.style.display = 'none';
 
     timerElem.textContent = timeLeft + 's';
-    const interval = setInterval(() => {
+    if (window.stageQuizInterval) clearInterval(window.stageQuizInterval);
+    window.stageQuizInterval = setInterval(() => {
         timeLeft--;
         timerElem.textContent = timeLeft + 's';
         if (timeLeft <= 0) {
-            clearInterval(interval);
-            // Reveal correct answer on stage
-            const correctIdx = q.correct_option || 0;
-            const optCards = document.querySelectorAll('.quiz-opt');
-            if (optCards[correctIdx]) {
-                optCards[correctIdx].classList.add('correct-reveal');
+            clearInterval(window.stageQuizInterval);
+            if (!isSpeedTap) {
+                // Reveal correct answer on stage
+                const correctIdx = q.correct_option || 0;
+                const optCards = document.querySelectorAll('.quiz-opt');
+                if (optCards[correctIdx]) {
+                    optCards[correctIdx].classList.add('correct-reveal');
+                }
+                if (revealBanner) revealBanner.style.display = 'inline-block';
             }
-            if (revealBanner) revealBanner.style.display = 'inline-block';
         }
     }, 1000);
 }
@@ -282,33 +306,84 @@ function listenToUpdates() {
 }
 
 function onSwapExecuted(swap) {
-    syncSwaps();
+    updateHeistMetrics();
     window.arenaBackend.getPlayers(gameCode).then(p => {
         currentPlayers = p;
         updateStageHeader();
         renderBoxOwnership();
     });
+
+    const ticker = document.getElementById('heist-live-ticker');
+    if (ticker) {
+        ticker.innerHTML = `🚨 <strong>SWAP DETECTED!</strong> A gift just changed hands in the room!`;
+        ticker.style.color = '#f59e0b';
+        setTimeout(() => {
+            if (ticker) {
+                ticker.innerHTML = `HEIST UNDERWAY — WATCH FOR SWAP ALARMS ON YOUR PHONE!`;
+                ticker.style.color = '#4ade80';
+            }
+        }, 4000);
+    }
 }
 
-async function syncSwaps() {
-    const feed = document.getElementById('stage-swap-feed');
-    if (!feed) return;
+async function updateHeistMetrics() {
     const swaps = await window.arenaBackend.getSwaps(gameCode);
-    if (!swaps || swaps.length === 0) return;
+    const swapCountEl = document.getElementById('metric-swap-count');
+    const shieldCountEl = document.getElementById('metric-shield-count');
+    const inPlayCountEl = document.getElementById('metric-in-play-count');
 
-    // Render from oldest to newest so newest is prepended to top
-    for (let i = swaps.length - 1; i >= 0; i--) {
-        const swap = swaps[i];
-        if (!renderedSwapIds.has(swap.id)) {
-            renderedSwapIds.add(swap.id);
-            const card = document.createElement('div');
-            card.className = 'stage-swap-card';
-            card.innerHTML = `
-                <span>⚡ <strong>${swap.initiator_name}</strong> took Box <span style="color: var(--gold);">#${swap.target_box}</span></span>
-                <span>⇄</span>
-                <span><strong>${swap.target_name}</strong> gets Box <span style="color: var(--gold);">#${swap.initiator_box}</span></span>
-            `;
-            feed.prepend(card);
-        }
+    if (swapCountEl) swapCountEl.textContent = swaps.length;
+    if (shieldCountEl) shieldCountEl.textContent = currentPlayers.filter(p => p.shield_active).length;
+    if (inPlayCountEl) {
+        const movedCount = currentPlayers.filter(p => (p.swaps_made || 0) > 0 || (p.times_stolen_from || 0) > 0).length;
+        inPlayCountEl.textContent = `${movedCount || swaps.length * 2} Gifts`;
     }
+}
+
+function triggerChaosWheelSpin() {
+    const twists = [
+        {
+            title: "⚡ UNDERDOG REVENGE! ⚡",
+            desc: "All players in the bottom 50% of the leaderboard earn ONE free steal right now!"
+        },
+        {
+            title: "🔄 ODD-EVEN FLIP! 🔄",
+            desc: "Anyone holding an Odd-numbered box must swap with someone holding an Even box!"
+        },
+        {
+            title: "🎄 HOLIDAY COLOR CLASH! 🎄",
+            desc: "Find someone wearing Red or Green in the hall and exchange your gifts!"
+        },
+        {
+            title: "😈 GRINCH CURSE! 😈",
+            desc: "The player in 1st place must walk across the hall and trade with the player in last place!"
+        },
+        {
+            title: "🤝 CROSS-TEAM SHUFFLE! 🤝",
+            desc: "Swap boxes with a colleague from a different department or project team!"
+        }
+    ];
+
+    const spinner = document.getElementById('wheel-spinner');
+    const desc = document.getElementById('chaos-instruction');
+    if (!spinner || !desc) return;
+
+    let cycles = 0;
+    const maxCycles = 20;
+    const interval = setInterval(() => {
+        cycles++;
+        const rand = twists[cycles % twists.length];
+        spinner.textContent = rand.title;
+        desc.textContent = rand.desc;
+
+        if (cycles >= maxCycles) {
+            clearInterval(interval);
+            // Land on the ultimate crowd-pleaser: Underdog Revenge!
+            spinner.textContent = "⚡ UNDERDOG REVENGE! ⚡";
+            desc.textContent = "All players in the bottom 50% of the leaderboard earn ONE free steal right now!";
+            if (window.confetti) {
+                window.confetti({ particleCount: 180, spread: 90, origin: { y: 0.6 } });
+            }
+        }
+    }, 120);
 }
