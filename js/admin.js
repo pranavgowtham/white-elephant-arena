@@ -1,0 +1,371 @@
+/**
+ * Admin / Pre-Game Setup & Live Controller Logic
+ */
+
+let currentGame = {
+    code: 'SANTA26',
+    title: 'Holiday Mega White Elephant Heist',
+    admin_pin: '1234',
+    status: 'CLAIMING',
+    current_round: 0,
+    total_rounds: 3,
+    sponsor_enabled: false,
+    sponsor_boxes: []
+};
+
+let questions = [];
+let players = [];
+let swaps = [];
+
+// Sample Questions Preset
+const SAMPLE_PRESET_QUESTIONS = [
+    {
+        round_number: 1,
+        question_type: 'trivia',
+        prompt: "What is the most ordered beverage or snack in our office this year?",
+        options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"],
+        correct_option: 0,
+        duration_seconds: 30
+    },
+    {
+        round_number: 2,
+        question_type: 'emoji',
+        prompt: "Holiday Movie Decoder: 🏠 ✈️ 😱 👦",
+        options: ["Home Alone", "Die Hard", "The Polar Express", "Elf"],
+        correct_option: 0,
+        duration_seconds: 30
+    },
+    {
+        round_number: 3,
+        question_type: 'speed_tap',
+        prompt: "🎄 Jingle Speed Race! Tap the Golden Bell as fast as you can for 15 seconds!",
+        options: ["Tap Fast", "Tap Fast", "Tap Fast", "Tap Fast"],
+        correct_option: 0,
+        duration_seconds: 15
+    }
+];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    initTabs();
+    initSponsorToggle();
+    await loadExistingData();
+    setupEventListeners();
+    listenToBackendUpdates();
+});
+
+function initTabs() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            const target = btn.getAttribute('data-tab');
+            document.getElementById(target).classList.add('active');
+        });
+    });
+}
+
+function initSponsorToggle() {
+    const toggle = document.getElementById('toggle-sponsors');
+    const fields = document.getElementById('sponsor-fields');
+    toggle.addEventListener('change', () => {
+        fields.style.display = toggle.checked ? 'block' : 'none';
+        if (toggle.checked && (!currentGame.sponsor_boxes || currentGame.sponsor_boxes.length === 0)) {
+            addSponsorRow(12, 'AirPods / Tech Hamper', 'Electronics');
+        }
+    });
+}
+
+function addSponsorRow(boxNo = '', prize = '', clue = '') {
+    const list = document.getElementById('sponsor-list');
+    const row = document.createElement('div');
+    row.className = 'form-row sponsor-row';
+    row.innerHTML = `
+        <div class="form-group" style="max-width: 140px;">
+            <label>Box Number</label>
+            <input type="text" class="sponsor-box-num" value="${boxNo}" placeholder="e.g. 12">
+        </div>
+        <div class="form-group">
+            <label>Prize / Item Name</label>
+            <input type="text" class="sponsor-prize-name" value="${prize}" placeholder="e.g. Bose Headphones">
+        </div>
+        <div class="form-group">
+            <label>Radar Clue / Category</label>
+            <input type="text" class="sponsor-clue" value="${clue}" placeholder="e.g. Gadget / Tech">
+        </div>
+        <button type="button" class="btn btn-outline-danger btn-sm" style="align-self: flex-end; margin-bottom: 14px;" onclick="this.parentElement.remove()">✕</button>
+    `;
+    list.appendChild(row);
+}
+
+function renderQuestions() {
+    const container = document.getElementById('questions-list');
+    container.innerHTML = '';
+    if (questions.length === 0) {
+        container.innerHTML = '<p class="muted">No questions added yet. Click "+ Add Custom Question" or load presets.</p>';
+        return;
+    }
+
+    questions.forEach((q, idx) => {
+        const item = document.createElement('div');
+        item.className = 'question-item';
+        item.innerHTML = `
+            <div class="question-item-header">
+                <strong>Round ${q.round_number}: ${q.question_type.toUpperCase()}</strong>
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeQuestion(${idx})">Delete</button>
+            </div>
+            <div class="form-group">
+                <label>Question Prompt / Riddle</label>
+                <input type="text" class="q-prompt" value="${q.prompt}" onchange="updateQuestion(${idx}, 'prompt', this.value)">
+            </div>
+            ${q.question_type !== 'speed_tap' ? `
+            <div class="options-grid">
+                ${(q.options || []).map((opt, oIdx) => `
+                    <input type="text" value="${opt}" placeholder="Option ${oIdx + 1}" onchange="updateOption(${idx}, ${oIdx}, this.value)">
+                `).join('')}
+            </div>
+            ` : '<p class="small-tip">Speed tap challenges are pure reaction tests on mobile screens.</p>'}
+        `;
+        container.appendChild(item);
+    });
+}
+
+window.updateQuestion = (idx, field, val) => {
+    questions[idx][field] = val;
+};
+
+window.updateOption = (qIdx, oIdx, val) => {
+    questions[qIdx].options[oIdx] = val;
+};
+
+window.removeQuestion = (idx) => {
+    questions.splice(idx, 1);
+    renderQuestions();
+};
+
+function addCustomQuestion() {
+    questions.push({
+        round_number: questions.length + 1,
+        question_type: 'trivia',
+        prompt: 'New Question...',
+        options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
+        correct_option: 0,
+        duration_seconds: 30
+    });
+    renderQuestions();
+}
+
+async function loadExistingData() {
+    const code = document.getElementById('game-code').value.trim() || 'SANTA26';
+    const game = await window.arenaBackend.getGame(code);
+    if (game) {
+        currentGame = game;
+        document.getElementById('game-title').value = game.title || '';
+        document.getElementById('admin-pin').value = game.admin_pin || '1234';
+        document.getElementById('toggle-sponsors').checked = !!game.sponsor_enabled;
+        document.getElementById('sponsor-fields').style.display = game.sponsor_enabled ? 'block' : 'none';
+        
+        document.getElementById('sponsor-list').innerHTML = '';
+        (game.sponsor_boxes || []).forEach(b => addSponsorRow(b.box, b.prize, b.clue));
+    }
+
+    questions = await window.arenaBackend.getQuestions(code);
+    if (questions.length === 0) {
+        questions = [...SAMPLE_PRESET_QUESTIONS];
+    }
+    renderQuestions();
+
+    players = await window.arenaBackend.getPlayers(code);
+    renderRoster();
+    updateLiveDisplays();
+}
+
+function renderRoster() {
+    const tbody = document.getElementById('roster-tbody');
+    document.getElementById('roster-count').textContent = players.length;
+    document.getElementById('player-count-badge').textContent = players.length;
+
+    if (!players || players.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center muted">No players checked in yet.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = players.map((p, i) => `
+        <tr>
+            <td>${i + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td><span class="box-badge">${p.box_no ? '#' + p.box_no : 'None'}</span></td>
+            <td>${p.score || 0}</td>
+            <td>${p.active_power || 'NONE'}</td>
+            <td>${p.shield_active ? '🛡️ Shielded' : '—'}</td>
+            <td>
+                <button class="btn btn-outline-danger btn-sm" onclick="removePlayer('${p.id}')">Remove</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+window.removePlayer = async (id) => {
+    players = players.filter(p => p.id !== id);
+    localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
+    window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+    renderRoster();
+};
+
+function updateLiveDisplays() {
+    document.getElementById('live-phase-display').textContent = currentGame.status || 'CLAIMING';
+    document.getElementById('live-round-display').textContent = `${currentGame.current_round || 0} / ${currentGame.total_rounds || 3}`;
+}
+
+function setupEventListeners() {
+    document.getElementById('btn-add-sponsor').addEventListener('click', () => addSponsorRow());
+    document.getElementById('btn-add-question').addEventListener('click', addCustomQuestion);
+    document.getElementById('btn-load-sample-quiz').addEventListener('click', () => {
+        questions = [...SAMPLE_PRESET_QUESTIONS];
+        renderQuestions();
+    });
+
+    document.getElementById('btn-save-pregame').addEventListener('click', async () => {
+        const title = document.getElementById('game-title').value;
+        const code = document.getElementById('game-code').value.trim().toUpperCase();
+        const pin = document.getElementById('admin-pin').value;
+        const sponsorEnabled = document.getElementById('toggle-sponsors').checked;
+
+        const sponsorBoxes = [];
+        document.querySelectorAll('.sponsor-row').forEach(row => {
+            const bNum = row.querySelector('.sponsor-box-num').value.trim();
+            const bPrize = row.querySelector('.sponsor-prize-name').value.trim();
+            const bClue = row.querySelector('.sponsor-clue').value.trim();
+            if (bNum) {
+                sponsorBoxes.push({ box: parseInt(bNum, 10), prize: bPrize, clue: bClue });
+            }
+        });
+
+        currentGame = {
+            ...currentGame,
+            code,
+            title,
+            admin_pin: pin,
+            sponsor_enabled: sponsorEnabled,
+            sponsor_boxes: sponsorBoxes,
+            total_rounds: questions.length || 3
+        };
+
+        await window.arenaBackend.saveGame(currentGame);
+        await window.arenaBackend.saveQuestions(code, questions);
+
+        const statusMsg = document.getElementById('save-status-msg');
+        statusMsg.textContent = '✓ Saved successfully!';
+        setTimeout(() => { statusMsg.textContent = ''; }, 3000);
+    });
+
+    // Live Controllers
+    document.getElementById('btn-phase-claiming').addEventListener('click', async () => {
+        currentGame.status = 'CLAIMING';
+        await window.arenaBackend.saveGame(currentGame);
+        updateLiveDisplays();
+    });
+
+    document.getElementById('btn-phase-quiz').addEventListener('click', async () => {
+        currentGame.current_round = Math.min((currentGame.current_round || 0) + 1, currentGame.total_rounds || 3);
+        currentGame.status = 'ROUND_QUIZ';
+        currentGame.question_timer_end = new Date(Date.now() + 30000).toISOString();
+        await window.arenaBackend.saveGame(currentGame);
+        updateLiveDisplays();
+    });
+
+    document.getElementById('btn-phase-swap').addEventListener('click', async () => {
+        currentGame.status = 'ROUND_SWAP';
+        currentGame.swap_timer_end = new Date(Date.now() + 90000).toISOString();
+        
+        // Auto-award top 20% with swap passes
+        if (players.length > 0) {
+            const sorted = [...players].sort((a,b) => (b.score || 0) - (a.score || 0));
+            const swapCount = Math.max(1, Math.ceil(sorted.length * 0.2));
+            sorted.forEach((p, idx) => {
+                if (idx < swapCount) {
+                    p.active_power = 'SWAP_PASS';
+                } else if (idx < swapCount * 2) {
+                    p.shield_active = true;
+                } else {
+                    p.active_power = 'NONE';
+                    p.shield_active = false;
+                }
+            });
+            players = sorted;
+            localStorage.setItem('we_arena_players_' + currentGame.code, JSON.stringify(players));
+            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            renderRoster();
+        }
+
+        await window.arenaBackend.saveGame(currentGame);
+        updateLiveDisplays();
+    });
+
+    document.getElementById('btn-phase-chaos').addEventListener('click', async () => {
+        currentGame.status = 'CHAOS_WHEEL';
+        await window.arenaBackend.saveGame(currentGame);
+        updateLiveDisplays();
+    });
+
+    document.getElementById('btn-phase-reveal').addEventListener('click', async () => {
+        if (confirm("Are you ready to lock all boxes and trigger the Grand Unwrapping Countdown?")) {
+            currentGame.status = 'REVEAL';
+            await window.arenaBackend.saveGame(currentGame);
+            updateLiveDisplays();
+        }
+    });
+
+    // Simulate Players for testing
+    document.getElementById('btn-simulate-players').addEventListener('click', async () => {
+        const sampleNames = ['Aarav', 'Diya', 'Rohan', 'Priya', 'Vikram', 'Ananya', 'Kavita', 'Sanjay', 'Neha', 'Arjun', 'Meera', 'Kabir'];
+        const existingBoxes = new Set(players.map(p => p.box_no));
+        let nextBox = 1;
+
+        for (let name of sampleNames) {
+            while (existingBoxes.has(nextBox)) nextBox++;
+            await window.arenaBackend.registerOrUpdatePlayer(currentGame.code, {
+                name: name + ' ' + Math.floor(Math.random() * 100),
+                box_no: nextBox,
+                score: Math.floor(Math.random() * 500)
+            });
+            existingBoxes.add(nextBox);
+        }
+        players = await window.arenaBackend.getPlayers(currentGame.code);
+        renderRoster();
+    });
+
+    document.getElementById('btn-clear-players').addEventListener('click', async () => {
+        if (confirm("Clear all checked-in players?")) {
+            players = [];
+            localStorage.setItem('we_arena_players_' + currentGame.code, '[]');
+            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
+            renderRoster();
+        }
+    });
+}
+
+function listenToBackendUpdates() {
+    window.arenaBackend.onUpdate((type, payload) => {
+        if (type === 'PLAYERS_UPDATED') {
+            players = payload;
+            renderRoster();
+        } else if (type === 'SWAP_EXECUTED') {
+            logSwap(payload);
+        } else if (type === 'GAME_UPDATED') {
+            currentGame = payload;
+            updateLiveDisplays();
+        }
+    });
+}
+
+function logSwap(swap) {
+    const log = document.getElementById('live-swaps-log');
+    const empty = log.querySelector('.log-empty');
+    if (empty) empty.remove();
+
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `<strong>${swap.initiator_name}</strong> swapped Box <strong>#${swap.target_box}</strong> with <strong>${swap.target_name}</strong> (who now has Box #${swap.initiator_box})`;
+    log.prepend(item);
+}

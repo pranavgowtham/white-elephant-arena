@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>White Elephant Arena — Mobile</title>
+    <link rel="stylesheet" href="./css/mobile.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body class="mobile-body">
+    <!-- Top HUD Header -->
+    <header class="mobile-header">
+        <div class="user-pill" id="player-hud-user">
+            <span class="user-icon">👤</span>
+            <span id="hud-player-name" class="user-name">Guest</span>
+        </div>
+        <div class="box-badge-large" id="player-hud-box">
+            <span class="box-lbl">MY BOX</span>
+            <span id="hud-box-num" class="box-val">None</span>
+        </div>
+    </header>
+
+    <main class="mobile-main">
+        <!-- 1. JOIN SCREEN -->
+        <section id="screen-join" class="mobile-screen active">
+            <div class="festive-card">
+                <div class="hero-icon">🎁</div>
+                <h2>White Elephant Heist</h2>
+                <p class="muted">Enter your name and Room PIN to join the party arena.</p>
+
+                <div class="form-group">
+                    <label>Your Name</label>
+                    <input type="text" id="join-name" placeholder="e.g. Arjun" maxlength="32">
+                </div>
+                <div class="form-group">
+                    <label>Room PIN</label>
+                    <input type="text" id="join-pin" value="SANTA26" placeholder="SANTA26" maxlength="10">
+                </div>
+                <button id="btn-player-join" class="btn btn-primary btn-block">Enter Arena</button>
+            </div>
+        </section>
+
+        <!-- 2. CLAIM BOX SCREEN -->
+        <section id="screen-claim" class="mobile-screen">
+            <div class="festive-card">
+                <div class="hero-icon">📦</div>
+                <h2>Claim Your Mystery Box</h2>
+                <p class="muted">Walk up to the table, pick up any wrapped gift, and type its sticker number below.</p>
+
+                <div class="box-input-wrap">
+                    <span class="hash-tag">#</span>
+                    <input type="number" id="claim-box-input" placeholder="e.g. 42" min="1" max="150">
+                </div>
+                <button id="btn-claim-box" class="btn btn-success btn-block">✓ Lock In My Box</button>
+                <div id="claim-error-msg" class="error-msg"></div>
+            </div>
+        </section>
+
+        <!-- 3. WAITING / HOLDING SCREEN -->
+        <section id="screen-holding" class="mobile-screen">
+            <div class="festive-card text-center">
+                <div class="box-display-hero">
+                    <span class="hero-box-num" id="holding-box-display">#--</span>
+                </div>
+                <h3 id="holding-status-title">Holding Box Securely!</h3>
+                <p class="muted" id="holding-status-desc">Watch the big screen for the next quiz challenge!</p>
+                <div id="whisper-alert" class="whisper-banner" style="display: none;">
+                    🤫 <strong>Secret Elf Whisper:</strong> You are holding a Grand Sponsor Gift! Keep your poker face on!
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. QUIZ CHALLENGE SCREEN -->
+        <section id="screen-quiz" class="mobile-screen">
+            <div class="festive-card">
+                <div class="quiz-mobile-timer">
+                    <span class="quiz-lbl">ANSWER FAST!</span>
+                    <span id="mobile-quiz-timer" class="quiz-timer">30s</span>
+                </div>
+                <h3 id="mobile-quiz-prompt" class="mobile-q-text">Loading question...</h3>
+
+                <!-- 4 Options -->
+                <div class="mobile-options-list" id="mobile-options-container">
+                    <!-- Buttons A, B, C, D -->
+                </div>
+
+                <!-- Speed Tap Area (When type is speed_tap) -->
+                <div id="mobile-speed-tap-area" style="display: none;">
+                    <button id="btn-speed-tap" class="speed-tap-button">🔔 TAP FAST!</button>
+                    <div class="tap-counter">Taps: <span id="tap-count-display">0</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. SWAP POWER SCREEN -->
+        <section id="screen-swap" class="mobile-screen">
+            <div class="festive-card">
+                <div class="power-banner" id="player-power-banner">
+                    ⚡ YOU HAVE A SWAP PASS! ⚡
+                </div>
+                <p class="muted">Select any colleague to swap boxes with right now:</p>
+
+                <div class="search-box-wrap">
+                    <input type="text" id="swap-search" placeholder="Search colleague or box #...">
+                </div>
+
+                <div class="colleagues-list" id="swap-targets-list">
+                    <!-- List of players to swap with -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. SWAP ALARM (WHEN SOMEONE SWAPS WITH YOU) -->
+        <div id="swap-alarm-modal" class="modal-alarm" style="display: none;">
+            <div class="alarm-content">
+                <div class="alarm-icon">🚨</div>
+                <h2>BOX SWAP ALERT!</h2>
+                <p id="alarm-swap-text"><strong>Rohan</strong> just swapped boxes with you!</p>
+                <div class="swap-exchange-summary">
+                    <div>Old Box: <span class="badge-old" id="alarm-old-box">#--</span></div>
+                    <div>➔</div>
+                    <div>New Box: <span class="badge-new" id="alarm-new-box">#--</span></div>
+                </div>
+                <p class="small-tip">Please walk over and physically exchange wrapped gifts!</p>
+                <button id="btn-dismiss-alarm" class="btn btn-primary btn-block">Acknowledge Swap</button>
+            </div>
+        </div>
+
+        <!-- 7. GRAND UNWRAP CELEBRATION -->
+        <section id="screen-unwrap" class="mobile-screen">
+            <div class="festive-card text-center">
+                <div class="hero-icon">🎉</div>
+                <h2>UNWRAP YOUR BOX!</h2>
+                <div class="box-display-hero">
+                    <span class="hero-box-num" id="final-box-display">#--</span>
+                </div>
+                <p class="celebrate-text">The Heist is over! Tear open the wrapping paper to discover your holiday surprise!</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="./js/supabase-client.js"></script>
+    <script src="./js/app.js"></script>
+</body>
+</html>

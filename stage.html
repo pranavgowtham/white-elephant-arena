@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>White Elephant Arena — Big Screen Projector</title>
+    <link rel="stylesheet" href="./css/stage.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body class="stage-body">
+    <!-- Ambient Christmas background lights & snow -->
+    <div class="stage-snow" id="snow" aria-hidden="true"></div>
+
+    <header class="stage-header">
+        <div class="stage-title-wrap">
+            <span class="festive-badge">🎄 HOLIDAY HEIST ARENA</span>
+            <h1 id="stage-event-title">White Elephant Arena</h1>
+        </div>
+        <div class="stage-status-box">
+            <div class="status-item">
+                <span class="lbl">JOIN PIN</span>
+                <span class="val" id="stage-room-pin">SANTA26</span>
+            </div>
+            <div class="status-item">
+                <span class="lbl">PLAYERS</span>
+                <span class="val" id="stage-player-count">0</span>
+            </div>
+            <div class="status-item">
+                <span class="lbl">ROUND</span>
+                <span class="val" id="stage-round-num">0 / 3</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="stage-main">
+        <!-- 1. LOBBY & BOX CLAIM VIEW -->
+        <section id="view-lobby" class="stage-view active">
+            <div class="lobby-grid">
+                <div class="lobby-sidebar">
+                    <div class="qr-card">
+                        <h3>Scan on Your Phone</h3>
+                        <div class="qr-mockup">
+                            <span style="font-size: 64px;">📱</span>
+                            <div class="qr-instruction">Open <strong>index.html</strong><br>Enter PIN: <span class="highlight-pin">SANTA26</span></div>
+                        </div>
+                        <p class="muted">1. Pick a physical box from the table<br>2. Type its number on your phone to claim it!</p>
+                    </div>
+                </div>
+
+                <div class="boxes-container">
+                    <div class="boxes-header">
+                        <h2>Physical Gift Vault (Boxes 1 to 100)</h2>
+                        <span class="boxes-stat"><span id="boxes-claimed-count">0</span> Claimed</span>
+                    </div>
+                    <div id="stage-box-grid" class="box-grid">
+                        <!-- 100 Box slots generated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. QUIZ / CHALLENGE VIEW -->
+        <section id="view-quiz" class="stage-view">
+            <div class="quiz-arena">
+                <div class="quiz-timer-bar">
+                    <span id="quiz-round-tag" class="quiz-badge">ROUND 1: TRIVIA</span>
+                    <div class="timer-countdown" id="quiz-countdown">30s</div>
+                </div>
+                <h2 id="quiz-prompt-text" class="quiz-prompt">Loading question...</h2>
+                <div id="quiz-options-grid" class="quiz-options">
+                    <!-- 4 large options -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. SWAP ARENA VIEW -->
+        <section id="view-swap" class="stage-view">
+            <div class="swap-arena">
+                <div class="swap-header-banner">
+                    <div>
+                        <h2>⚡ THE SWAP WINDOW IS OPEN! ⚡</h2>
+                        <p>Top quiz performers are executing swaps right now on their phones!</p>
+                    </div>
+                    <div class="swap-timer" id="swap-countdown">90s</div>
+                </div>
+
+                <div id="radar-clue-alert" class="radar-box" style="display: none;">
+                    <div class="radar-scanner"></div>
+                    <div class="radar-content">
+                        <h3>🚨 RADAR SCAN ALERT!</h3>
+                        <p id="radar-clue-text">A Grand Sponsor Gift is currently held in the room...</p>
+                    </div>
+                </div>
+
+                <div class="stage-swap-feed" id="stage-swap-feed">
+                    <!-- Real-time animated swap banners appear here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. CHAOS WHEEL VIEW -->
+        <section id="view-chaos" class="stage-view">
+            <div class="chaos-arena">
+                <h2>🌪 THE GRINCH CHAOS WHEEL 🌪</h2>
+                <div class="wheel-box">
+                    <div id="wheel-spinner" class="wheel-display">TABLE TORNADO!</div>
+                </div>
+                <p id="chaos-instruction" class="chaos-desc">Everyone at Table 3 & 5 pass your box to the left!</p>
+            </div>
+        </section>
+
+        <!-- 5. GRAND UNWRAP FINALE VIEW -->
+        <section id="view-reveal" class="stage-view">
+            <div class="reveal-arena">
+                <h1 class="reveal-title">🎁 THE GRAND UNWRAPPING! 🎁</h1>
+                <p class="reveal-subtitle">All trades are locked! Check your box...</p>
+                <div class="reveal-countdown" id="reveal-countdown-timer">5</div>
+                <div id="reveal-sponsor-showcase" class="sponsor-showcase" style="display: none;">
+                    <h3>🏆 Grand Sponsor Gift Winners!</h3>
+                    <div id="sponsor-winners-grid" class="sponsor-winners-grid"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="./js/supabase-client.js"></script>
+    <script src="./js/stage.js"></script>
+</body>
+</html>

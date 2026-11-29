@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>White Elephant Arena — Admin & Pre-Game Setup</title>
+    <link rel="stylesheet" href="./css/admin.css">
+    <!-- Supabase JS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-area">
+            <span class="badge">🎁 HOST CONTROLLER</span>
+            <h1>White Elephant Arena</h1>
+        </div>
+        <div class="header-actions">
+            <span id="connection-status" class="status-pill status-local">● Local Test Mode</span>
+            <button id="btn-open-stage" class="btn btn-outline" onclick="window.open('stage.html', '_blank')">🖥 Open Projector View</button>
+            <button id="btn-open-player" class="btn btn-outline" onclick="window.open('index.html', '_blank')">📱 Open Mobile View</button>
+        </div>
+    </header>
+
+    <main class="admin-container">
+        <!-- Navigation Tabs -->
+        <nav class="admin-tabs">
+            <button class="tab-btn active" data-tab="tab-pregame">📝 1. Pre-Game Setup & Quizzes</button>
+            <button class="tab-btn" data-tab="tab-live">🎮 2. Live Game Control</button>
+            <button class="tab-btn" data-tab="tab-players">👥 3. Players & Boxes (<span id="player-count-badge">0</span>)</button>
+            <button class="tab-btn" data-tab="tab-settings">⚙️ 4. Supabase / Cloud Sync</button>
+        </nav>
+
+        <!-- TAB 1: PRE-GAME SETUP -->
+        <section id="tab-pregame" class="tab-content active">
+            <div class="card">
+                <h2>Event Basic Info</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="game-title">Event Name</label>
+                        <input type="text" id="game-title" value="Holiday Mega White Elephant Heist" placeholder="e.g. Annual Office Party 2026">
+                    </div>
+                    <div class="form-group">
+                        <label for="game-code">Room Code (for players to join)</label>
+                        <input type="text" id="game-code" value="SANTA26" maxlength="10" style="text-transform: uppercase; font-weight: bold; letter-spacing: 2px;">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-pin">Admin PIN</label>
+                        <input type="password" id="admin-pin" value="1234">
+                    </div>
+                </div>
+            </div>
+
+            <!-- SPONSOR GIFTS (OPTIONAL) -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div>
+                        <h2>🎁 Optional Sponsor Gifts</h2>
+                        <p class="muted">Toggle on if leadership/management provided special grand prizes mixed into the mystery boxes.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="toggle-sponsors">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <div id="sponsor-fields" class="sub-panel" style="display: none;">
+                    <p class="small-tip">Enter the physical Box Numbers that contain the secret grand gifts. The app will drop radar clues during the game!</p>
+                    <div id="sponsor-list">
+                        <!-- Populated dynamically -->
+                    </div>
+                    <button type="button" id="btn-add-sponsor" class="btn btn-secondary btn-sm">+ Add Another Sponsor Gift</button>
+                </div>
+            </div>
+
+            <!-- QUIZ & CHALLENGE BANK -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div>
+                        <h2>🧠 Pre-Game Quiz & Challenge Rounds</h2>
+                        <p class="muted">Add office trivia, holiday questions, or fast-tap races before the event starts.</p>
+                    </div>
+                    <button type="button" id="btn-load-sample-quiz" class="btn btn-outline btn-sm">✨ Load Preset Office Questions</button>
+                </div>
+
+                <div id="questions-list">
+                    <!-- Populated dynamically -->
+                </div>
+                <button type="button" id="btn-add-question" class="btn btn-secondary">+ Add Custom Question</button>
+            </div>
+
+            <div class="actions-sticky">
+                <button type="button" id="btn-save-pregame" class="btn btn-primary btn-lg">💾 Save Pre-Game Setup</button>
+                <span id="save-status-msg" class="save-msg"></span>
+            </div>
+        </section>
+
+        <!-- TAB 2: LIVE GAME CONTROL -->
+        <section id="tab-live" class="tab-content">
+            <div class="card live-dashboard">
+                <div class="live-status-bar">
+                    <div>
+                        <span class="muted">Current Phase:</span>
+                        <h2 id="live-phase-display" class="live-phase">1. LOBBY & BOX CLAIMING</h2>
+                    </div>
+                    <div class="round-tracker">
+                        <span class="muted">Round:</span>
+                        <h2 id="live-round-display">0 / 3</h2>
+                    </div>
+                    <div class="live-timers">
+                        <span class="muted">Active Timer:</span>
+                        <h2 id="live-timer-display">--:--</h2>
+                    </div>
+                </div>
+
+                <div class="quick-controls-grid">
+                    <button id="btn-phase-lobby" class="btn btn-outline">1. Lobby / Join Screen</button>
+                    <button id="btn-phase-claiming" class="btn btn-primary">2. Open Box Claiming</button>
+                    <button id="btn-phase-quiz" class="btn btn-success">3. Launch Round Quiz</button>
+                    <button id="btn-phase-swap" class="btn btn-warning">4. Open 90s Swap Window</button>
+                    <button id="btn-phase-chaos" class="btn btn-purple">🌪 Spin Chaos Wheel</button>
+                    <button id="btn-phase-reveal" class="btn btn-danger">🎉 TRIGGER GRAND UNWRAP!</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Live Swaps Feed & Action Log</h2>
+                <div id="live-swaps-log" class="swaps-log">
+                    <div class="log-empty">No swaps executed yet. When players trade, they will appear here live!</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: PLAYERS & BOX INVENTORY -->
+        <section id="tab-players" class="tab-content">
+            <div class="card">
+                <div class="card-header-flex">
+                    <div>
+                        <h2>Checked-in Players (<span id="roster-count">0</span>)</h2>
+                        <p class="muted">Players register their name and Box # on their mobile phone.</p>
+                    </div>
+                    <button id="btn-simulate-players" class="btn btn-outline btn-sm">🤖 Add 10 Simulated Players (For Testing)</button>
+                    <button id="btn-clear-players" class="btn btn-outline-danger btn-sm">🗑 Clear All Players</button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="roster-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Player Name</th>
+                                <th>Holding Box</th>
+                                <th>Score</th>
+                                <th>Power-Up</th>
+                                <th>Shield</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roster-tbody">
+                            <tr><td colspan="7" class="text-center muted">No players joined yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SUPABASE SETTINGS -->
+        <section id="tab-settings" class="tab-content">
+            <div class="card">
+                <h2>Supabase Cloud Sync (Optional)</h2>
+                <p class="muted">By default, the arena works locally across browser tabs. Connect to Supabase when running across real mobile devices on office Wi-Fi.</p>
+                <div class="form-group">
+                    <label>Supabase Project URL</label>
+                    <input type="text" id="supabase-url" placeholder="https://your-project.supabase.co">
+                </div>
+                <div class="form-group">
+                    <label>Supabase Public/Anon Key</label>
+                    <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+                </div>
+                <button type="button" id="btn-save-supabase" class="btn btn-primary">Connect to Supabase</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="./js/supabase-client.js"></script>
+    <script src="./js/admin.js"></script>
+</body>
+</html>
