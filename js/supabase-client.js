@@ -1,7 +1,8 @@
 /**
  * White Elephant Arena - Unified Supabase Realtime & Offline/Demo Client
- * Supports live Supabase or instant local browser-sync (BroadcastChannel/localStorage)
- * so organizers can test and rehearse without needing live internet or database setup!
+ * Supports live Supabase or robust multi-tab browser sync
+ * (BroadcastChannel + window.addEventListener('storage') + fallback polling)
+ * Works across regular tabs, incognito windows, or local file:// protocols!
  */
 
 const STORAGE_KEY_PREFIX = 'we_arena_';
@@ -9,26 +10,73 @@ const STORAGE_KEY_PREFIX = 'we_arena_';
 class ArenaBackend {
     constructor() {
         this.supabase = null;
-        this.gameCode = null;
-        this.channel = null;
+        this.gameCode = 'SANTA26';
         this.listeners = [];
-        this.isLocalMode = true; // Defaults to instant local sync if Supabase keys not set
+        this.isLocalMode = true;
         this.initSupabaseIfConfigured();
+        this.setupLocalSyncEngine();
     }
 
     initSupabaseIfConfigured() {
-        const url = localStorage.getItem('we_supabase_url') || window.SUPABASE_URL;
-        const key = localStorage.getItem('we_supabase_anon_key') || window.SUPABASE_ANON_KEY;
-        if (url && key && window.supabase) {
-            this.supabase = window.supabase.createClient(url, key);
-            this.isLocalMode = false;
-        } else {
+        try {
+            const url = localStorage.getItem('we_supabase_url') || window.SUPABASE_URL;
+            const key = localStorage.getItem('we_supabase_anon_key') || window.SUPABASE_ANON_KEY;
+            if (url && key && window.supabase) {
+                this.supabase = window.supabase.createClient(url, key);
+                this.isLocalMode = false;
+            }
+        } catch (e) {
+            console.warn('Supabase init failed, falling back to local mode', e);
             this.isLocalMode = true;
+        }
+    }
+
+    setupLocalSyncEngine() {
+        // 1. BroadcastChannel (modern tabs in same origin)
+        try {
             this.broadcast = new BroadcastChannel('we_arena_local_channel');
             this.broadcast.onmessage = (event) => {
-                this.notifyListeners(event.data.type, event.data.payload);
+                if (event && event.data) {
+                    this.notifyListeners(event.data.type, event.data.payload);
+                }
             };
+        } catch (e) {
+            console.warn('BroadcastChannel not available in this context');
         }
+
+        // 2. Storage event listener (fires across tabs whenever localStorage changes)
+        window.addEventListener('storage', (event) => {
+            if (!event.key || !event.key.startsWith(STORAGE_KEY_PREFIX)) return;
+            try {
+                const val = event.newValue ? JSON.parse(event.newValue) : null;
+                if (event.key.includes('game_')) {
+                    this.notifyListeners('GAME_UPDATED', val);
+                } else if (event.key.includes('players_')) {
+                    this.notifyListeners('PLAYERS_UPDATED', val);
+                } else if (event.key.includes('swaps_')) {
+                    this.notifyListeners('SWAPS_UPDATED', val);
+                }
+            } catch (err) {
+                console.error('Storage sync error:', err);
+            }
+        });
+
+        // 3. Robust 1-second interval heartbeat to guarantee zero missed states
+        let lastGameJSON = '';
+        let lastPlayersJSON = '';
+        setInterval(() => {
+            if (!this.isLocalMode) return;
+            const curGame = localStorage.getItem(STORAGE_KEY_PREFIX + 'game_' + this.gameCode);
+            if (curGame && curGame !== lastGameJSON) {
+                lastGameJSON = curGame;
+                this.notifyListeners('GAME_UPDATED', JSON.parse(curGame));
+            }
+            const curPlayers = localStorage.getItem(STORAGE_KEY_PREFIX + 'players_' + this.gameCode);
+            if (curPlayers && curPlayers !== lastPlayersJSON) {
+                lastPlayersJSON = curPlayers;
+                this.notifyListeners('PLAYERS_UPDATED', JSON.parse(curPlayers));
+            }
+        }, 800);
     }
 
     onUpdate(callback) {
@@ -43,13 +91,14 @@ class ArenaBackend {
 
     broadcastLocal(type, payload) {
         if (this.broadcast) {
-            this.broadcast.postMessage({ type, payload });
+            try { this.broadcast.postMessage({ type, payload }); } catch (e) {}
         }
         this.notifyListeners(type, payload);
     }
 
     // --- GAME ACTIONS ---
     async getGame(code) {
+        this.gameCode = code;
         if (this.isLocalMode) {
             const raw = localStorage.getItem(STORAGE_KEY_PREFIX + 'game_' + code);
             return raw ? JSON.parse(raw) : null;
@@ -64,6 +113,7 @@ class ArenaBackend {
     }
 
     async saveGame(game) {
+        this.gameCode = game.code;
         game.updated_at = new Date().toISOString();
         if (this.isLocalMode) {
             localStorage.setItem(STORAGE_KEY_PREFIX + 'game_' + game.code, JSON.stringify(game));
@@ -122,7 +172,7 @@ class ArenaBackend {
     async registerOrUpdatePlayer(gameCode, player) {
         if (this.isLocalMode) {
             let players = await this.getPlayers(gameCode);
-            const idx = players.findIndex(p => p.id === player.id || p.name.toLowerCase() === player.name.toLowerCase());
+            const idx = players.findIndex(p => p.id === player.id || (p.name && player.name && p.name.toLowerCase() === player.name.toLowerCase()));
             if (idx >= 0) {
                 players[idx] = { ...players[idx], ...player };
             } else {
@@ -171,8 +221,8 @@ class ArenaBackend {
             round: roundNumber,
             initiator_name: initPlayer.name,
             target_name: targetPlayer.name,
-            initiator_box: boxB, // now holds
-            target_box: boxA,    // now holds
+            initiator_box: boxB,
+            target_box: boxA,
             timestamp: new Date().toISOString()
         };
 

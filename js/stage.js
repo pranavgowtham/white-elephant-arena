@@ -11,6 +11,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     initBoxGrid();
     await loadInitialState();
     listenToUpdates();
+    
+    // Fallback sync loop every 800ms to guarantee fresh state on projector
+    setInterval(async () => {
+        const pList = await window.arenaBackend.getPlayers(gameCode);
+        if (JSON.stringify(pList) !== JSON.stringify(currentPlayers)) {
+            currentPlayers = pList;
+            updateStageHeader();
+            renderBoxOwnership();
+        }
+        const g = await window.arenaBackend.getGame(gameCode);
+        if (g && (!currentGame || g.status !== currentGame.status || g.current_round !== currentGame.current_round)) {
+            currentGame = g;
+            updateStageHeader();
+            applyPhase(g.status);
+        }
+    }, 800);
 });
 
 function initBoxGrid(totalBoxes = 100) {
@@ -51,7 +67,6 @@ function updateStageHeader() {
 }
 
 function renderBoxOwnership() {
-    // Reset all slots
     document.querySelectorAll('.box-slot').forEach(s => {
         s.classList.remove('claimed');
         s.querySelector('.slot-player').textContent = '';
@@ -122,7 +137,6 @@ function displayActiveQuiz() {
         optGrid.appendChild(div);
     });
 
-    // 30s Countdown timer
     let timeLeft = q.duration_seconds || 30;
     const timerElem = document.getElementById('quiz-countdown');
     timerElem.textContent = timeLeft + 's';
