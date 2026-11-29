@@ -129,18 +129,54 @@ class ArenaBackend {
         return data;
     }
 
+    // Default questions loaded automatically so every page sees the exact same questions
+    getDefaultQuestions() {
+        return [
+            {
+                round_number: 1,
+                question_type: 'trivia',
+                prompt: "What is the most ordered beverage or snack in our office this year?",
+                options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"],
+                correct_option: 0,
+                duration_seconds: 30
+            },
+            {
+                round_number: 2,
+                question_type: 'emoji',
+                prompt: "Holiday Movie Decoder: 🏠 ✈️ 😱 👦",
+                options: ["Home Alone", "Die Hard", "The Polar Express", "Elf"],
+                correct_option: 0,
+                duration_seconds: 30
+            },
+            {
+                round_number: 3,
+                question_type: 'speed_tap',
+                prompt: "🎄 Jingle Speed Race! Tap the Golden Bell as fast as you can for 15 seconds!",
+                options: ["Tap Fast", "Tap Fast", "Tap Fast", "Tap Fast"],
+                correct_option: 0,
+                duration_seconds: 15
+            }
+        ];
+    }
+
     // --- QUESTIONS BANK ---
     async getQuestions(gameCode) {
         if (this.isLocalMode) {
             const raw = localStorage.getItem(STORAGE_KEY_PREFIX + 'questions_' + gameCode);
-            return raw ? JSON.parse(raw) : [];
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.length > 0) return parsed;
+            }
+            const defaults = this.getDefaultQuestions();
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'questions_' + gameCode, JSON.stringify(defaults));
+            return defaults;
         }
         const { data } = await this.supabase
             .from('we_questions')
             .select('*')
             .eq('game_code', gameCode)
             .order('round_number', { ascending: true });
-        return data || [];
+        return (data && data.length > 0) ? data : this.getDefaultQuestions();
     }
 
     async saveQuestions(gameCode, questions) {

@@ -117,14 +117,16 @@ function applyPhase(phase) {
     }
 }
 
-function displayActiveQuiz() {
-    const roundIdx = (currentGame.current_round || 1) - 1;
-    const q = questions[roundIdx] || {
-        prompt: "Holiday Office Trivia Time! Get ready on your phones!",
-        options: ["Option A", "Option B", "Option C", "Option D"]
+async function displayActiveQuiz() {
+    questions = await window.arenaBackend.getQuestions(gameCode);
+    const roundIdx = (currentGame && currentGame.current_round ? currentGame.current_round - 1 : 0);
+    const q = (questions && questions[roundIdx]) ? questions[roundIdx] : {
+        prompt: "What is the most ordered beverage or snack in our office this year?",
+        question_type: 'trivia',
+        options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"]
     };
 
-    document.getElementById('quiz-round-tag').textContent = `ROUND ${currentGame.current_round || 1}: ${q.question_type ? q.question_type.toUpperCase() : 'TRIVIA'}`;
+    document.getElementById('quiz-round-tag').textContent = `ROUND ${currentGame.current_round || 1}: ${(q.question_type || 'TRIVIA').toUpperCase()}`;
     document.getElementById('quiz-prompt-text').textContent = q.prompt;
 
     const optGrid = document.getElementById('quiz-options-grid');

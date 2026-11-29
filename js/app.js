@@ -188,11 +188,12 @@ function handlePhaseTransition(phase) {
 async function setupQuizScreen() {
     const pin = (currentGame && currentGame.code) || 'SANTA26';
     const qList = await window.arenaBackend.getQuestions(pin);
-    const roundIdx = (currentGame.current_round || 1) - 1;
-    const q = qList[roundIdx] || {
-        prompt: "Rapid Holiday Trivia!",
+    const roundIdx = (currentGame && currentGame.current_round ? currentGame.current_round - 1 : 0);
+    const q = (qList && qList[roundIdx]) ? qList[roundIdx] : {
+        prompt: "What is the most ordered beverage or snack in our office this year?",
         question_type: 'trivia',
-        options: ["Option A", "Option B", "Option C", "Option D"],
+        options: ["Cold Brew / Filter Coffee", "Masala Chai", "Green Tea", "Energy Drinks"],
+        correct_option: 0,
         duration_seconds: 30
     };
 
@@ -217,10 +218,30 @@ async function setupQuizScreen() {
             btn.className = 'btn-opt';
             btn.innerHTML = `<span style="color: var(--gold); font-weight: 800; margin-right: 8px;">${letters[idx]}.</span> ${opt}`;
             btn.onclick = async () => {
-                document.querySelectorAll('.btn-opt').forEach(b => b.classList.remove('selected'));
+                if (btn.classList.contains('locked')) return;
+                document.querySelectorAll('.btn-opt').forEach(b => {
+                    b.classList.remove('selected');
+                    b.classList.add('locked');
+                });
                 btn.classList.add('selected');
-                myPlayer.score = (myPlayer.score || 0) + (idx === (q.correct_option || 0) ? 100 : 20);
+                
+                // Visual feedback: green border and points banner
+                btn.style.borderColor = '#10b981';
+                btn.style.background = '#0e382b';
+                
+                const isCorrect = (idx === (q.correct_option || 0));
+                const pointsEarned = isCorrect ? 100 : 20;
+                myPlayer.score = (myPlayer.score || 0) + pointsEarned;
                 await window.arenaBackend.registerOrUpdatePlayer(pin, myPlayer);
+                
+                // Show points notification badge
+                const note = document.createElement('div');
+                note.style.textAlign = 'center';
+                note.style.color = '#4ade80';
+                note.style.fontWeight = '800';
+                note.style.marginTop = '12px';
+                note.textContent = isCorrect ? '✓ Correct! +100 Points' : 'Answer submitted! +20 Points';
+                optContainer.appendChild(note);
             };
             optContainer.appendChild(btn);
         });
