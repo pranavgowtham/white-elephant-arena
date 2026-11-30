@@ -60,6 +60,15 @@
         <!-- 3. WAITING / HOLDING SCREEN -->
         <section id="screen-holding" class="mobile-screen">
             <div class="festive-card text-center">
+                <!-- Post-Swap Trade Confirmation Banner -->
+                <div id="holding-swap-success-banner" class="swap-success-banner" style="display: none;">
+                    <div style="font-size: 20px; font-weight: 900; color: #4ade80;">🎉 Trade Complete!</div>
+                    <div style="font-size: 14px; color: #cbd5e1; margin: 4px 0;">You traded Box <span id="holding-prev-box">#--</span> for Box <strong id="holding-new-box" style="color: var(--gold);">#--</strong>!</div>
+                    <div class="trade-physical-hint" id="holding-trade-colleague-hint">
+                        👉 Walk over to <strong>your colleague</strong> to exchange physical boxes!
+                    </div>
+                </div>
+
                 <div class="box-display-hero">
                     <span class="hero-box-num" id="holding-box-display">#--</span>
                 </div>
@@ -131,8 +140,15 @@
                 </div>
                 <p class="muted">Select any colleague to swap boxes with right now:</p>
 
-                <div class="search-box-wrap">
-                    <input type="text" id="swap-search" placeholder="Search colleague or box #...">
+                <div class="swap-search-sort-bar">
+                    <div class="search-box-wrap" style="margin-bottom: 8px;">
+                        <input type="text" id="swap-search" placeholder="🔍 Search colleague name or box #...">
+                    </div>
+                    <div class="swap-sort-pills">
+                        <span class="sort-lbl">Sort:</span>
+                        <button type="button" class="btn-sort-pill active" id="btn-sort-box">🔢 Box #</button>
+                        <button type="button" class="btn-sort-pill" id="btn-sort-name">🔤 Name</button>
+                    </div>
                 </div>
 
                 <div class="colleagues-list" id="swap-targets-list">
@@ -140,6 +156,47 @@
                 </div>
             </div>
         </section>
+
+        <!-- 5B. FESTIVE MOBILE CONFIRMATION BOTTOM-SHEET MODAL -->
+        <div id="swap-confirm-modal" class="mobile-modal" style="display: none;">
+            <div class="modal-backdrop" id="btn-close-modal-backdrop"></div>
+            <div class="modal-sheet festive-card">
+                <div class="sheet-handle"></div>
+                <div class="sheet-title">
+                    <span style="font-size: 26px;">🎁</span>
+                    <h3 style="font-size: 20px; font-weight: 900; margin: 0;">Confirm Gift Swap</h3>
+                </div>
+                
+                <div class="swap-preview-card">
+                    <div class="swap-party-col">
+                        <div class="party-role">YOU GIVE</div>
+                        <div class="party-box-num" id="confirm-give-box">#--</div>
+                        <div class="party-person" id="confirm-give-name">You</div>
+                    </div>
+                    <div class="swap-exchange-icon">⇄</div>
+                    <div class="swap-party-col">
+                        <div class="party-role">YOU RECEIVE</div>
+                        <div class="party-box-num highlight" id="confirm-get-box">#--</div>
+                        <div class="party-person" id="confirm-get-name">Colleague</div>
+                    </div>
+                </div>
+
+                <div id="swap-modal-notice" class="swap-modal-alert" style="display: none;"></div>
+
+                <p class="sheet-tip">
+                    Once confirmed, this trade takes effect instantly! Walk over to <strong id="confirm-partner-name" style="color: var(--gold);">your colleague</strong> to exchange physical presents.
+                </p>
+
+                <div class="sheet-actions">
+                    <button id="btn-confirm-swap-action" class="btn btn-success btn-block" style="padding: 14px; font-size: 16px;">
+                        ✓ Confirm &amp; Swap Presents!
+                    </button>
+                    <button id="btn-cancel-swap-action" class="btn btn-cancel-sheet btn-block">
+                        Cancel &amp; Keep Browsing
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <!-- 6. NON-BLOCKING SWAP ALERT TOAST (AUTO-DISMISSES, NEVER BLOCKS SCREEN) -->
         <div id="swap-alarm-toast" class="swap-alarm-toast" style="display: none;">

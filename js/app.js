@@ -145,9 +145,38 @@ function setupEventListeners() {
     });
 
     // Search Swap targets
-    document.getElementById('swap-search').addEventListener('input', (e) => {
-        renderSwapTargets(e.target.value.toLowerCase());
-    });
+    const swapSearch = document.getElementById('swap-search');
+    if (swapSearch) {
+        swapSearch.addEventListener('input', (e) => {
+            renderSwapTargets(e.target.value.toLowerCase());
+        });
+    }
+
+    // Sort Pills
+    const btnSortBox = document.getElementById('btn-sort-box');
+    const btnSortName = document.getElementById('btn-sort-name');
+    if (btnSortBox && btnSortName) {
+        btnSortBox.addEventListener('click', () => {
+            currentSortMode = 'box';
+            btnSortBox.classList.add('active');
+            btnSortName.classList.remove('active');
+            renderSwapTargets();
+        });
+        btnSortName.addEventListener('click', () => {
+            currentSortMode = 'name';
+            btnSortName.classList.add('active');
+            btnSortBox.classList.remove('active');
+            renderSwapTargets();
+        });
+    }
+
+    // Swap Modal Actions
+    const btnCloseBackdrop = document.getElementById('btn-close-modal-backdrop');
+    const btnCancelSwap = document.getElementById('btn-cancel-swap-action');
+    const btnConfirmSwap = document.getElementById('btn-confirm-swap-action');
+    if (btnCloseBackdrop) btnCloseBackdrop.addEventListener('click', closeSwapModal);
+    if (btnCancelSwap) btnCancelSwap.addEventListener('click', closeSwapModal);
+    if (btnConfirmSwap) btnConfirmSwap.addEventListener('click', executeConfirmedSwap);
 
     // Dismiss Swap Alarm Toast
     const closeToast = document.getElementById('btn-close-toast');
@@ -397,62 +426,232 @@ async function setupQuizScreen() {
     }, 1000);
 }
 
-function renderSwapTargets(filter = '') {
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+let currentSortMode = 'box'; // 'box' or 'name'
+let pendingSwapTarget = null;
+let targetExpectedBox = null;
+let justHandledSwapToast = false;
+
+async function renderSwapTargets(filter = null) {
     const myBoxDisplay = document.getElementById('swap-my-current-box');
     if (myBoxDisplay && myPlayer) {
         myBoxDisplay.textContent = myPlayer.box_no ? '#' + myPlayer.box_no : '#--';
     }
 
+    const searchInput = document.getElementById('swap-search');
+    const query = (filter !== null ? filter : (searchInput ? searchInput.value : '')).trim().toLowerCase();
+
     const list = document.getElementById('swap-targets-list');
+    if (!list) return;
     list.innerHTML = '';
 
+    const pin = (currentGame && currentGame.code) || 'SANTA26';
+    const roundNumber = (currentGame && currentGame.current_round) || 1;
+
+    // Check recent swaps for anti-revenge rule
+    let recentSwaps = [];
+    try {
+        recentSwaps = await window.arenaBackend.getSwaps(pin);
+    } catch (e) {
+        recentSwaps = [];
+    }
+
     const targets = allPlayers.filter(p => p.id !== myPlayer.id && p.box_no);
-    const filtered = targets.filter(p =>
-        (p.name || '').toLowerCase().includes(filter) ||
-        (p.box_no + '').includes(filter)
+    let filtered = targets.filter(p =>
+        (p.name || '').toLowerCase().includes(query) ||
+        (p.box_no + '').includes(query)
     );
 
+    // Sort targets
+    if (currentSortMode === 'box') {
+        filtered.sort((a, b) => (parseInt(a.box_no, 10) || 0) - (parseInt(b.box_no, 10) || 0));
+    } else {
+        filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
+
     if (filtered.length === 0) {
-        list.innerHTML = '<p class="muted">No colleagues found to swap with.</p>';
+        list.innerHTML = `<p class="muted" style="padding: 16px;">${query ? 'No colleagues found matching "' + escapeHtml(query) + '".' : 'No colleagues holding boxes found.'}</p>`;
         return;
     }
 
     filtered.forEach(p => {
         const card = document.createElement('div');
         card.className = 'target-card';
+
+        // Check if this target is blocked by anti-immediate-revenge rule
+        const isRevengeBlocked = recentSwaps.some(s =>
+            s.round === roundNumber &&
+            s.initiator_name === p.name &&
+            s.target_name === myPlayer.name
+        );
+
+        let actionHtml = '';
+        if (p.shield_active) {
+            actionHtml = `<span class="target-badge-shield">🛡️ Shielded</span>`;
+        } else if (isRevengeBlocked) {
+            actionHtml = `<span class="target-badge-revenge" title="Cannot steal back from someone who stole from you in the same round">🚫 Stole From You</span>`;
+        } else {
+            actionHtml = `<button class="btn-swap-action" onclick="openSwapModal('${p.id}')">Swap ⇄</button>`;
+        }
+
         card.innerHTML = `
             <div>
-                <div class="target-name">${p.name} ${p.shield_active ? '🛡️' : ''}</div>
-                <div style="font-size: 12px; color: #8da2c0;">Holding <span class="target-box">#${p.box_no}</span></div>
+                <div class="target-name">${escapeHtml(p.name)}</div>
+                <div style="font-size: 12px; color: #8da2c0; margin-top: 2px;">
+                    Holding <span class="target-box">#${p.box_no}</span>
+                </div>
             </div>
-            <button class="btn-swap-action" ${p.shield_active ? 'disabled style="opacity: 0.5;"' : ''} onclick="executeSwapWith('${p.id}')">
-                ${p.shield_active ? 'Shielded' : 'Swap ⇄'}
-            </button>
+            <div>
+                ${actionHtml}
+            </div>
         `;
         list.appendChild(card);
     });
 }
 
-window.executeSwapWith = async (targetId) => {
+window.openSwapModal = (targetId) => {
+    const target = allPlayers.find(p => p.id === targetId);
+    if (!target) return;
+
+    if (!myPlayer.box_no) {
+        showModalNotice("You are not currently holding a box to trade!");
+        return;
+    }
+
+    pendingSwapTarget = target;
+    targetExpectedBox = target.box_no;
+
+    document.getElementById('confirm-give-box').textContent = '#' + myPlayer.box_no;
+    document.getElementById('confirm-give-name').textContent = myPlayer.name || 'You';
+    document.getElementById('confirm-get-box').textContent = '#' + target.box_no;
+    document.getElementById('confirm-get-name').textContent = target.name;
+    document.getElementById('confirm-partner-name').textContent = target.name;
+
+    const noticeEl = document.getElementById('swap-modal-notice');
+    if (noticeEl) {
+        noticeEl.style.display = 'none';
+        noticeEl.textContent = '';
+    }
+
+    const btnConfirm = document.getElementById('btn-confirm-swap-action');
+    if (btnConfirm) {
+        btnConfirm.disabled = false;
+        btnConfirm.textContent = '✓ Confirm & Swap Presents!';
+    }
+
+    const modal = document.getElementById('swap-confirm-modal');
+    if (modal) modal.style.display = 'flex';
+};
+
+function closeSwapModal() {
+    const modal = document.getElementById('swap-confirm-modal');
+    if (modal) modal.style.display = 'none';
+    pendingSwapTarget = null;
+    targetExpectedBox = null;
+}
+
+function showModalNotice(msg) {
+    const noticeEl = document.getElementById('swap-modal-notice');
+    if (noticeEl) {
+        noticeEl.textContent = msg;
+        noticeEl.style.display = 'block';
+    }
+}
+
+async function executeConfirmedSwap() {
+    if (!pendingSwapTarget) return;
+
+    const pin = (currentGame && currentGame.code) || 'SANTA26';
+    const btnConfirm = document.getElementById('btn-confirm-swap-action');
+    if (btnConfirm) {
+        btnConfirm.disabled = true;
+        btnConfirm.textContent = 'Processing Swap...';
+    }
+
     try {
-        const pin = (currentGame && currentGame.code) || 'SANTA26';
-        await window.arenaBackend.executeSwap(pin, myPlayer.id, targetId, (currentGame && currentGame.current_round) || 1);
+        // Fetch freshest player list to check concurrency/race conditions
+        const latestPlayers = await window.arenaBackend.getPlayers(pin);
+        const freshTarget = latestPlayers.find(p => p.id === pendingSwapTarget.id);
+        const freshMe = latestPlayers.find(p => p.id === myPlayer.id);
+
+        if (!freshTarget) {
+            throw new Error(`${pendingSwapTarget.name} was not found in the game roster.`);
+        }
+
+        if (freshTarget.shield_active) {
+            throw new Error(`${freshTarget.name} just activated an Immunity Shield and cannot be swapped with!`);
+        }
+
+        // Concurrency Check: If target's box changed while modal was open
+        if (freshTarget.box_no !== targetExpectedBox) {
+            targetExpectedBox = freshTarget.box_no;
+            pendingSwapTarget = freshTarget;
+            document.getElementById('confirm-get-box').textContent = '#' + freshTarget.box_no;
+            showModalNotice(`⚠️ Notice: ${freshTarget.name}'s box just changed to #${freshTarget.box_no} because another colleague swapped with them! Tap confirm again if you still want Box #${freshTarget.box_no}.`);
+            if (btnConfirm) {
+                btnConfirm.disabled = false;
+                btnConfirm.textContent = `✓ Swap for Box #${freshTarget.box_no}!`;
+            }
+            return;
+        }
+
+        const myOldBox = (freshMe && freshMe.box_no) || myPlayer.box_no;
+        const targetOldBox = freshTarget.box_no;
+        const targetPartnerName = freshTarget.name;
+
+        await window.arenaBackend.executeSwap(pin, myPlayer.id, freshTarget.id, (currentGame && currentGame.current_round) || 1);
+
+        // Update local state
         myPlayer.active_power = 'NONE';
-        const players = await window.arenaBackend.getPlayers(pin);
-        const me = players.find(p => p.id === myPlayer.id);
-        if (me) myPlayer = me;
+        myPlayer.box_no = targetOldBox;
         localStorage.setItem('we_local_player', JSON.stringify(myPlayer));
 
+        closeSwapModal();
         updateHud();
+
+        // Setup Celebratory Banner on Holding Screen
+        const successBanner = document.getElementById('holding-swap-success-banner');
+        const prevBoxSpan = document.getElementById('holding-prev-box');
+        const newBoxSpan = document.getElementById('holding-new-box');
+        const partnerHint = document.getElementById('holding-trade-colleague-hint');
+
+        if (successBanner && prevBoxSpan && newBoxSpan && partnerHint) {
+            prevBoxSpan.textContent = '#' + myOldBox;
+            newBoxSpan.textContent = '#' + targetOldBox;
+            partnerHint.innerHTML = `👉 Walk over to <strong>${escapeHtml(targetPartnerName)}</strong> to exchange physical boxes!`;
+            successBanner.style.display = 'block';
+        }
+
         switchScreen('screen-holding');
-        alert("✓ Swap successful! Walk over and physically exchange boxes!");
+        if (window.confetti) {
+            window.confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        }
+        if (navigator.vibrate) navigator.vibrate([100, 50, 150]);
+
     } catch (err) {
-        alert("⚠️ Swap Notice: " + (err.message || "Failed to execute swap"));
-        // Re-render freshest targets so player can choose someone else without losing their pass
-        const pin = (currentGame && currentGame.code) || 'SANTA26';
+        showModalNotice("⚠️ Swap failed: " + (err.message || "Failed to execute swap"));
+        if (btnConfirm) {
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = 'Retry Swap';
+        }
+        // Refresh players
         allPlayers = await window.arenaBackend.getPlayers(pin);
         renderSwapTargets();
     }
+}
+
+// Keep backward compatible alias
+window.executeSwapWith = (targetId) => {
+    window.openSwapModal(targetId);
 };
 
 function listenToUpdates() {
@@ -467,13 +666,27 @@ function listenToUpdates() {
                     localStorage.setItem('we_local_player', JSON.stringify(myPlayer));
                     updateHud();
 
-                    if (oldBox && updatedMe.box_no && oldBox !== updatedMe.box_no) {
+                    if (oldBox && updatedMe.box_no && oldBox !== updatedMe.box_no && !justHandledSwapToast) {
                         triggerSwapAlarm(oldBox, updatedMe.box_no);
                     }
                 }
             }
             if (document.getElementById('screen-swap').classList.contains('active')) {
-                renderSwapTargets();
+                const searchVal = document.getElementById('swap-search') ? document.getElementById('swap-search').value.toLowerCase() : '';
+                renderSwapTargets(searchVal);
+            }
+        } else if (type === 'SWAP_EXECUTED') {
+            if (myPlayer && payload) {
+                if (payload.target_name === myPlayer.name) {
+                    justHandledSwapToast = true;
+                    setTimeout(() => { justHandledSwapToast = false; }, 2500);
+                    // For the victim: initiator_box is target's old box, target_box is target's new box
+                    triggerSwapAlarm(payload.initiator_box, payload.target_box, payload.initiator_name);
+                }
+            }
+            if (document.getElementById('screen-swap').classList.contains('active')) {
+                const searchVal = document.getElementById('swap-search') ? document.getElementById('swap-search').value.toLowerCase() : '';
+                renderSwapTargets(searchVal);
             }
         } else if (type === 'GAME_UPDATED') {
             const roundChanged = !lastKnownRound || (payload && payload.current_round !== lastKnownRound);
@@ -489,18 +702,33 @@ function listenToUpdates() {
 }
 
 let toastTimeout = null;
-function triggerSwapAlarm(oldBox, newBox) {
+function triggerSwapAlarm(oldBox, newBox, initiatorName = null) {
     const toast = document.getElementById('swap-alarm-toast');
     if (!toast) return;
     document.getElementById('alarm-old-box').textContent = '#' + oldBox;
     document.getElementById('alarm-new-box').textContent = '#' + newBox;
+
+    const textEl = document.getElementById('alarm-swap-text');
+    if (textEl) {
+        textEl.innerHTML = initiatorName
+            ? `🚨 <strong>${escapeHtml(initiatorName)}</strong> just swapped gifts with you!`
+            : `A colleague just swapped gifts with you!`;
+    }
+
+    const tipEl = toast.querySelector('.toast-body > div:last-child');
+    if (tipEl) {
+        tipEl.innerHTML = initiatorName
+            ? `Walk over to <strong>${escapeHtml(initiatorName)}</strong> & trade physical presents!`
+            : `Walk over & trade presents! (Tap anywhere to close)`;
+    }
+
     toast.style.display = 'block';
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
 
     if (toastTimeout) clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
         toast.style.display = 'none';
-    }, 6000);
+    }, 8000);
 
     toast.onclick = () => {
         toast.style.display = 'none';
