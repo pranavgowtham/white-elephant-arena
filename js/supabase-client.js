@@ -7,27 +7,74 @@
 
 const STORAGE_KEY_PREFIX = 'we_arena_';
 
+const DEFAULT_SUPABASE_URL = 'https://uxlhfunfdftnejqqklgq.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4bGhmdW5mZGZ0bmVqcXFrbGdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMzM1OTIsImV4cCI6MjExMTYwOTU5Mn0.d-Ahdkv9AbWh8ycTwUJldBVIhw7tuhR7NojMqQDfgug';
+
 class ArenaBackend {
     constructor() {
         this.supabase = null;
         this.gameCode = 'SANTA26';
         this.listeners = [];
         this.isLocalMode = true;
+        this.realtimeChannel = null;
         this.initSupabaseIfConfigured();
         this.setupLocalSyncEngine();
     }
 
     initSupabaseIfConfigured() {
         try {
-            const url = localStorage.getItem('we_supabase_url') || window.SUPABASE_URL;
-            const key = localStorage.getItem('we_supabase_anon_key') || window.SUPABASE_ANON_KEY;
+            let url = localStorage.getItem('we_supabase_url') || window.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+            let key = localStorage.getItem('we_supabase_anon_key') || window.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
             if (url && key && window.supabase) {
+                url = url.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/$/, '');
+                key = key.trim();
                 this.supabase = window.supabase.createClient(url, key);
                 this.isLocalMode = false;
+                console.log('✓ Connected to Supabase Cloud:', url);
+                this.setupSupabaseRealtime();
             }
         } catch (e) {
             console.warn('Supabase init failed, falling back to local mode', e);
             this.isLocalMode = true;
+        }
+    }
+
+    setupSupabaseRealtime() {
+        if (!this.supabase || this.realtimeChannel) return;
+        try {
+            this.realtimeChannel = this.supabase
+                .channel('we_arena_realtime_channel')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'we_games' }, (payload) => {
+                    if (payload && payload.new) {
+                        this.notifyListeners('GAME_UPDATED', payload.new);
+                    }
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'we_players' }, async () => {
+                    try {
+                        const players = await this.getPlayers(this.gameCode);
+                        this.notifyListeners('PLAYERS_UPDATED', players);
+                    } catch (e) {}
+                })
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'we_swaps' }, (payload) => {
+                    if (payload && payload.new) {
+                        this.notifyListeners('SWAP_EXECUTED', payload.new);
+                        this.notifyListeners('SWAPS_UPDATED', payload.new);
+                    }
+                })
+                .subscribe((status) => {
+                    console.log('Supabase Realtime status:', status);
+                });
+
+            // Resilient heartbeat sync for live mode
+            setInterval(async () => {
+                if (this.isLocalMode || !this.supabase) return;
+                try {
+                    const g = await this.getGame(this.gameCode);
+                    if (g) this.notifyListeners('GAME_UPDATED', g);
+                } catch (e) {}
+            }, 2500);
+        } catch (err) {
+            console.warn('Error setting up Supabase Realtime channel:', err);
         }
     }
 
@@ -108,7 +155,26 @@ class ArenaBackend {
             .select('*')
             .eq('code', code)
             .single();
-        if (error) console.warn('Supabase getGame:', error.message);
+        if (error || !data) {
+            console.warn('Supabase getGame:', (error && error.message) || 'Creating initial game record...');
+            const defaultGame = {
+                code: code,
+                title: 'Holiday White Elephant Heist',
+                admin_pin: '1234',
+                status: 'CLAIMING',
+                current_round: 1,
+                total_rounds: 3,
+                quiz_duration: 10,
+                swap_duration: 60,
+                sponsor_boxes: [],
+                chaos_twists: []
+            };
+            try {
+                return await this.saveGame(defaultGame);
+            } catch (err) {
+                return defaultGame;
+            }
+        }
         return data;
     }
 
@@ -242,7 +308,7 @@ class ArenaBackend {
         if (!initPlayer.box_no || !targetPlayer.box_no) throw new Error("Both players must hold boxes to swap!");
 
         // Anti-immediate-revenge rule: Cannot steal from the person who just stole your exact box this round
-        let swaps = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode) || '[]');
+        let swaps = await this.getSwaps(gameCode);
         const immediateRevenge = swaps.find(s => s.round === roundNumber && s.initiator_name === targetPlayer.name && s.target_name === initPlayer.name);
         if (immediateRevenge) {
             throw new Error(`Holiday Rule: You cannot immediately steal back from ${targetPlayer.name} in the same round! Pick another colleague.`);

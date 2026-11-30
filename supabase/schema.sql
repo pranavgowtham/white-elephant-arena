@@ -75,3 +75,10 @@ CREATE POLICY "Allow public read-write for we_swaps" ON we_swaps FOR ALL USING (
 ALTER PUBLICATION supabase_realtime ADD TABLE we_games;
 ALTER PUBLICATION supabase_realtime ADD TABLE we_players;
 ALTER PUBLICATION supabase_realtime ADD TABLE we_swaps;
+
+-- 7. Grant Table Permissions to anon and authenticated roles
+GRANT ALL ON TABLE we_games TO anon, authenticated;
+GRANT ALL ON TABLE we_questions TO anon, authenticated;
+GRANT ALL ON TABLE we_players TO anon, authenticated;
+GRANT ALL ON TABLE we_swaps TO anon, authenticated;
+
