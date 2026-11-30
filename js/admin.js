@@ -577,29 +577,33 @@ function setupEventListeners() {
     // RESET GAME (Clears previous session state completely)
     document.getElementById('btn-reset-session').addEventListener('click', async () => {
         if (confirm("Reset everything to a brand new game? This clears all players, claimed boxes, and resets to Round 1.")) {
-            players = [];
-            localStorage.setItem('we_arena_players_' + currentGame.code, '[]');
-            localStorage.setItem('we_arena_swaps_' + currentGame.code, '[]');
-            localStorage.removeItem('we_local_player');
-            currentGame.status = 'CLAIMING';
-            currentGame.current_round = 1;
-            await window.arenaBackend.saveGame(currentGame);
-            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
-            window.arenaBackend.broadcastLocal('SWAPS_UPDATED', []);
-            window.arenaBackend.broadcastLocal('GAME_UPDATED', currentGame);
-            await renderSwapsLog();
-            renderRoster();
-            updateLiveDisplays();
-            alert("✓ Session reset! All tabs are now in a fresh Round 1 state.");
+            try {
+                const updatedGame = await window.arenaBackend.resetSession(currentGame.code);
+                if (updatedGame) currentGame = updatedGame;
+                players = [];
+                localStorage.removeItem('we_local_player');
+                await renderSwapsLog();
+                renderRoster();
+                updateLiveDisplays();
+                alert("✓ Session reset! Database wiped for room " + currentGame.code + ". All connected screens are now back to fresh Round 1 lobby.");
+            } catch (err) {
+                console.error("Reset error:", err);
+                alert("Error resetting session: " + err.message);
+            }
         }
     });
 
     document.getElementById('btn-clear-players').addEventListener('click', async () => {
         if (confirm("Clear all checked-in players?")) {
-            players = [];
-            localStorage.setItem('we_arena_players_' + currentGame.code, '[]');
-            window.arenaBackend.broadcastLocal('PLAYERS_UPDATED', players);
-            renderRoster();
+            try {
+                await window.arenaBackend.clearPlayers(currentGame.code);
+                players = [];
+                renderRoster();
+                alert("✓ Roster cleared!");
+            } catch (err) {
+                console.error("Clear players error:", err);
+                alert("Error clearing players: " + err.message);
+            }
         }
     });
 }

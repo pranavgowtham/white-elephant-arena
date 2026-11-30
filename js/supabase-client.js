@@ -271,6 +271,57 @@ class ArenaBackend {
         return data || [];
     }
 
+    async clearPlayers(gameCode) {
+        if (this.isLocalMode) {
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'players_' + gameCode, '[]');
+            this.broadcastLocal('PLAYERS_UPDATED', []);
+            return;
+        }
+        await this.supabase.from('we_players').delete().eq('game_code', gameCode);
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'players_' + gameCode, '[]');
+        this.notifyListeners('PLAYERS_UPDATED', []);
+    }
+
+    async resetSession(gameCode) {
+        if (this.isLocalMode) {
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'players_' + gameCode, '[]');
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode, '[]');
+            let game = await this.getGame(gameCode);
+            game.status = 'CLAIMING';
+            game.current_round = 1;
+            game.swap_timer_active = false;
+            game.chaos_twists = [];
+            await this.saveGame(game);
+            this.broadcastLocal('PLAYERS_UPDATED', []);
+            this.broadcastLocal('SWAPS_UPDATED', []);
+            this.broadcastLocal('GAME_UPDATED', game);
+            return game;
+        }
+
+        // Live Supabase Path:
+        // 1. Delete all existing players & swaps for this specific room code
+        await this.supabase.from('we_players').delete().eq('game_code', gameCode);
+        await this.supabase.from('we_swaps').delete().eq('game_code', gameCode);
+
+        // 2. Reset game state back to Round 1 claiming
+        let game = await this.getGame(gameCode);
+        game.status = 'CLAIMING';
+        game.current_round = 1;
+        game.swap_timer_active = false;
+        game.chaos_twists = [];
+        const updatedGame = await this.saveGame(game);
+
+        // 3. Clear local storage mirror
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'players_' + gameCode, '[]');
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'swaps_' + gameCode, '[]');
+
+        // 4. Notify all real-time listeners across connected devices
+        this.notifyListeners('PLAYERS_UPDATED', []);
+        this.notifyListeners('SWAPS_UPDATED', []);
+        this.notifyListeners('GAME_UPDATED', updatedGame);
+        return updatedGame;
+    }
+
     async registerOrUpdatePlayer(gameCode, player) {
         if (this.isLocalMode) {
             let players = await this.getPlayers(gameCode);

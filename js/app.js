@@ -657,7 +657,7 @@ window.executeSwapWith = (targetId) => {
 function listenToUpdates() {
     window.arenaBackend.onUpdate((type, payload) => {
         if (type === 'PLAYERS_UPDATED') {
-            allPlayers = payload;
+            allPlayers = payload || [];
             if (myPlayer) {
                 const updatedMe = allPlayers.find(p => p.id === myPlayer.id);
                 if (updatedMe) {
@@ -669,6 +669,12 @@ function listenToUpdates() {
                     if (oldBox && updatedMe.box_no && oldBox !== updatedMe.box_no && !justHandledSwapToast) {
                         triggerSwapAlarm(oldBox, updatedMe.box_no);
                     }
+                } else if (allPlayers.length === 0) {
+                    // Session was reset by admin!
+                    myPlayer = null;
+                    localStorage.removeItem('we_local_player');
+                    updateHud();
+                    switchScreen('screen-join');
                 }
             }
             if (document.getElementById('screen-swap').classList.contains('active')) {
@@ -692,6 +698,17 @@ function listenToUpdates() {
             const roundChanged = !lastKnownRound || (payload && payload.current_round !== lastKnownRound);
             const phaseChanged = !lastKnownPhase || (payload && payload.status !== lastKnownPhase);
             currentGame = payload;
+
+            // If game is back in lobby claiming phase with no players, reset phone to join
+            if (payload && payload.status === 'CLAIMING' && payload.current_round === 1) {
+                if (allPlayers.length === 0 && myPlayer) {
+                    myPlayer = null;
+                    localStorage.removeItem('we_local_player');
+                    updateHud();
+                    switchScreen('screen-join');
+                }
+            }
+
             if (roundChanged || phaseChanged) {
                 lastKnownPhase = payload.status;
                 lastKnownRound = payload.current_round;
